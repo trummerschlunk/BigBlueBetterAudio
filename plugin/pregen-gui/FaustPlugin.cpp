@@ -95,7 +95,9 @@ FAUSTPP_BEGIN_NAMESPACE
 #define FAUSTFLOAT float
 #endif 
 
+/* link with : "" */
 FAUSTPP_END_NAMESPACE
+#include "bbba_fastmath.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -729,7 +731,7 @@ class mydsp : public dsp {
 		m->declare("basics.lib/peakholder:copyright", "Copyright (C) 2022 Dario Sanfilippo <sanfilippo.dario@gmail.com>");
 		m->declare("basics.lib/peakholder:license", "MIT-style STK-4.3 license");
 		m->declare("basics.lib/version", "1.22.0");
-		m->declare("compile_options", "-a /Users/klausscheuermann/Library/Caches/TemporaryItems/faustpp/53272-md.cpp -lang cpp -fpga-mem-th 4 -ct 1 -es 1 -mcd 16 -mdd 1024 -mdy 33 -single -ftz 1");
+		m->declare("compile_options", "-a /Users/klausscheuermann/Library/Caches/TemporaryItems/faustpp/58459-md.cpp -lang cpp -fpga-mem-th 4 -ct 1 -es 1 -mcd 16 -mdd 1024 -mdy 33 -single -ftz 1");
 		m->declare("filename", "bbba_gui.dsp");
 		m->declare("filters.lib/highpass:author", "Julius O. Smith III");
 		m->declare("filters.lib/highpass:copyright", "Copyright (C) 2003-2019 by Julius O. Smith III <jos@ccrma.stanford.edu>");
@@ -2442,8 +2444,8 @@ class mydsp : public dsp {
 			fRec61[0] = ((std::fabs(fTemp77) > 1.1754944e-38f) ? fTemp77 : 0.0f);
 			float fTemp78 = fConst7 * fRec61[0] + fConst6 * fRec60[1];
 			fRec60[0] = ((std::fabs(fTemp78) > 1.1754944e-38f) ? fTemp78 : 0.0f);
-			float fTemp79 = std::max<float>(8.685889f * std::log(std::max<float>(1.1754944e-38f, std::max<float>(3.1622778e-05f, fRec54[0]))), 8.685889f * std::log(std::max<float>(1.1754944e-38f, std::max<float>(3.1622778e-05f, fRec60[0]))));
-			float fTemp80 = std::max<float>(8.685889f * std::log(std::max<float>(1.1754944e-38f, std::max<float>(3.1622778e-05f, fRec14[0]))), 8.685889f * std::log(std::max<float>(1.1754944e-38f, std::max<float>(3.1622778e-05f, fRec43[0])))) - fTemp79;
+			float fTemp79 = std::max<float>(8.685889f * bbba_fastlog(std::max<float>(1.1754944e-38f, std::max<float>(3.1622778e-05f, fRec54[0]))), 8.685889f * bbba_fastlog(std::max<float>(1.1754944e-38f, std::max<float>(3.1622778e-05f, fRec60[0]))));
+			float fTemp80 = std::max<float>(8.685889f * bbba_fastlog(std::max<float>(1.1754944e-38f, std::max<float>(3.1622778e-05f, fRec14[0]))), 8.685889f * bbba_fastlog(std::max<float>(1.1754944e-38f, std::max<float>(3.1622778e-05f, fRec43[0])))) - fTemp79;
 			fVbargraph5 = static_cast<FAUSTFLOAT>(fTemp80);
 			float fTemp81 = fTemp80;
 			float fTemp82 = fRec68[1] + fConst60 * (fTemp43 - fRec69[1]);
@@ -2472,7 +2474,7 @@ class mydsp : public dsp {
 			fRec72[0] = ((std::fabs(fTemp96) > 1.1754944e-38f) ? fTemp96 : 0.0f);
 			float fTemp97 = fConst7 * fRec72[0] + fConst6 * fRec71[1];
 			fRec71[0] = ((std::fabs(fTemp97) > 1.1754944e-38f) ? fTemp97 : 0.0f);
-			float fTemp98 = std::max<float>(8.685889f * std::log(std::max<float>(1.1754944e-38f, std::max<float>(3.1622778e-05f, fRec66[0]))), 8.685889f * std::log(std::max<float>(1.1754944e-38f, std::max<float>(3.1622778e-05f, fRec71[0])))) - fTemp79;
+			float fTemp98 = std::max<float>(8.685889f * bbba_fastlog(std::max<float>(1.1754944e-38f, std::max<float>(3.1622778e-05f, fRec66[0]))), 8.685889f * bbba_fastlog(std::max<float>(1.1754944e-38f, std::max<float>(3.1622778e-05f, fRec71[0])))) - fTemp79;
 			fVbargraph6 = static_cast<FAUSTFLOAT>(fTemp98);
 			float fTemp99 = fTemp98;
 			float fTemp100 = fRec78[1] + fConst65 * (fTemp43 - fRec79[1]);
@@ -2501,7 +2503,7 @@ class mydsp : public dsp {
 			fRec82[0] = ((std::fabs(fTemp114) > 1.1754944e-38f) ? fTemp114 : 0.0f);
 			float fTemp115 = fConst7 * fRec82[0] + fConst6 * fRec81[1];
 			fRec81[0] = ((std::fabs(fTemp115) > 1.1754944e-38f) ? fTemp115 : 0.0f);
-			float fTemp116 = std::max<float>(8.685889f * std::log(std::max<float>(1.1754944e-38f, std::max<float>(3.1622778e-05f, fRec76[0]))), 8.685889f * std::log(std::max<float>(1.1754944e-38f, std::max<float>(3.1622778e-05f, fRec81[0])))) - fTemp79;
+			float fTemp116 = std::max<float>(8.685889f * bbba_fastlog(std::max<float>(1.1754944e-38f, std::max<float>(3.1622778e-05f, fRec76[0]))), 8.685889f * bbba_fastlog(std::max<float>(1.1754944e-38f, std::max<float>(3.1622778e-05f, fRec81[0])))) - fTemp79;
 			fVbargraph7 = static_cast<FAUSTFLOAT>(fTemp116);
 			float fTemp117 = fTemp116;
 			float fTemp118 = fRec88[1] + fConst70 * (fTemp43 - fRec89[1]);
@@ -2530,7 +2532,7 @@ class mydsp : public dsp {
 			fRec92[0] = ((std::fabs(fTemp132) > 1.1754944e-38f) ? fTemp132 : 0.0f);
 			float fTemp133 = fConst7 * fRec92[0] + fConst6 * fRec91[1];
 			fRec91[0] = ((std::fabs(fTemp133) > 1.1754944e-38f) ? fTemp133 : 0.0f);
-			float fTemp134 = std::max<float>(8.685889f * std::log(std::max<float>(1.1754944e-38f, std::max<float>(3.1622778e-05f, fRec86[0]))), 8.685889f * std::log(std::max<float>(1.1754944e-38f, std::max<float>(3.1622778e-05f, fRec91[0])))) - fTemp79;
+			float fTemp134 = std::max<float>(8.685889f * bbba_fastlog(std::max<float>(1.1754944e-38f, std::max<float>(3.1622778e-05f, fRec86[0]))), 8.685889f * bbba_fastlog(std::max<float>(1.1754944e-38f, std::max<float>(3.1622778e-05f, fRec91[0])))) - fTemp79;
 			fVbargraph8 = static_cast<FAUSTFLOAT>(fTemp134);
 			float fTemp135 = fTemp134;
 			float fTemp136 = fRec98[1] + fConst75 * (fTemp43 - fRec99[1]);
@@ -2559,7 +2561,7 @@ class mydsp : public dsp {
 			fRec102[0] = ((std::fabs(fTemp150) > 1.1754944e-38f) ? fTemp150 : 0.0f);
 			float fTemp151 = fConst7 * fRec102[0] + fConst6 * fRec101[1];
 			fRec101[0] = ((std::fabs(fTemp151) > 1.1754944e-38f) ? fTemp151 : 0.0f);
-			float fTemp152 = std::max<float>(8.685889f * std::log(std::max<float>(1.1754944e-38f, std::max<float>(3.1622778e-05f, fRec96[0]))), 8.685889f * std::log(std::max<float>(1.1754944e-38f, std::max<float>(3.1622778e-05f, fRec101[0])))) - fTemp79;
+			float fTemp152 = std::max<float>(8.685889f * bbba_fastlog(std::max<float>(1.1754944e-38f, std::max<float>(3.1622778e-05f, fRec96[0]))), 8.685889f * bbba_fastlog(std::max<float>(1.1754944e-38f, std::max<float>(3.1622778e-05f, fRec101[0])))) - fTemp79;
 			fVbargraph9 = static_cast<FAUSTFLOAT>(fTemp152);
 			float fTemp153 = fTemp152;
 			float fTemp154 = fRec108[1] + fConst80 * (fTemp43 - fRec109[1]);
@@ -2588,7 +2590,7 @@ class mydsp : public dsp {
 			fRec112[0] = ((std::fabs(fTemp168) > 1.1754944e-38f) ? fTemp168 : 0.0f);
 			float fTemp169 = fConst7 * fRec112[0] + fConst6 * fRec111[1];
 			fRec111[0] = ((std::fabs(fTemp169) > 1.1754944e-38f) ? fTemp169 : 0.0f);
-			float fTemp170 = std::max<float>(8.685889f * std::log(std::max<float>(1.1754944e-38f, std::max<float>(3.1622778e-05f, fRec106[0]))), 8.685889f * std::log(std::max<float>(1.1754944e-38f, std::max<float>(3.1622778e-05f, fRec111[0])))) - fTemp79;
+			float fTemp170 = std::max<float>(8.685889f * bbba_fastlog(std::max<float>(1.1754944e-38f, std::max<float>(3.1622778e-05f, fRec106[0]))), 8.685889f * bbba_fastlog(std::max<float>(1.1754944e-38f, std::max<float>(3.1622778e-05f, fRec111[0])))) - fTemp79;
 			fVbargraph10 = static_cast<FAUSTFLOAT>(fTemp170);
 			float fTemp171 = fTemp170;
 			float fTemp172 = fRec118[1] + fConst85 * (fTemp43 - fRec119[1]);
@@ -2617,7 +2619,7 @@ class mydsp : public dsp {
 			fRec122[0] = ((std::fabs(fTemp186) > 1.1754944e-38f) ? fTemp186 : 0.0f);
 			float fTemp187 = fConst7 * fRec122[0] + fConst6 * fRec121[1];
 			fRec121[0] = ((std::fabs(fTemp187) > 1.1754944e-38f) ? fTemp187 : 0.0f);
-			float fTemp188 = std::max<float>(8.685889f * std::log(std::max<float>(1.1754944e-38f, std::max<float>(3.1622778e-05f, fRec116[0]))), 8.685889f * std::log(std::max<float>(1.1754944e-38f, std::max<float>(3.1622778e-05f, fRec121[0])))) - fTemp79;
+			float fTemp188 = std::max<float>(8.685889f * bbba_fastlog(std::max<float>(1.1754944e-38f, std::max<float>(3.1622778e-05f, fRec116[0]))), 8.685889f * bbba_fastlog(std::max<float>(1.1754944e-38f, std::max<float>(3.1622778e-05f, fRec121[0])))) - fTemp79;
 			fVbargraph11 = static_cast<FAUSTFLOAT>(fTemp188);
 			float fTemp189 = fTemp188;
 			float fTemp190 = fRec128[1] + fConst90 * (fTemp43 - fRec129[1]);
@@ -2646,7 +2648,7 @@ class mydsp : public dsp {
 			fRec132[0] = ((std::fabs(fTemp204) > 1.1754944e-38f) ? fTemp204 : 0.0f);
 			float fTemp205 = fConst7 * fRec132[0] + fConst6 * fRec131[1];
 			fRec131[0] = ((std::fabs(fTemp205) > 1.1754944e-38f) ? fTemp205 : 0.0f);
-			float fTemp206 = std::max<float>(8.685889f * std::log(std::max<float>(1.1754944e-38f, std::max<float>(3.1622778e-05f, fRec126[0]))), 8.685889f * std::log(std::max<float>(1.1754944e-38f, std::max<float>(3.1622778e-05f, fRec131[0])))) - fTemp79;
+			float fTemp206 = std::max<float>(8.685889f * bbba_fastlog(std::max<float>(1.1754944e-38f, std::max<float>(3.1622778e-05f, fRec126[0]))), 8.685889f * bbba_fastlog(std::max<float>(1.1754944e-38f, std::max<float>(3.1622778e-05f, fRec131[0])))) - fTemp79;
 			fVbargraph12 = static_cast<FAUSTFLOAT>(fTemp206);
 			float fTemp207 = fTemp206;
 			float fTemp208 = 18.0f - 0.125f * (fTemp81 + fTemp99 + fTemp117 + fTemp135 + fTemp153 + fTemp171 + fTemp189 + fTemp207);
@@ -2669,7 +2671,7 @@ class mydsp : public dsp {
 			float fTemp222 = fTemp221;
 			float fTemp223 = std::max<float>(std::fabs(0.70710677f * fRec22[0]), std::fabs(0.70710677f * fRec51[0]));
 			fVec34[0] = fTemp223;
-			float fTemp224 = fTemp222 + 8.685889f * std::log(std::max<float>(1.1754944e-38f, fTemp223));
+			float fTemp224 = fTemp222 + 8.685889f * bbba_fastlog(std::max<float>(1.1754944e-38f, fTemp223));
 			int iTemp225 = (fTemp224 > fSlow16) + (fTemp224 > fSlow17);
 			float fTemp226 = std::max<float>(0.0f, ((iTemp225 == 0) ? 0.0f : ((iTemp225 == 1) ? 0.5f * mydsp_faustpower2_f(fTemp224 + 6.5f - fSlow15) : fTemp224 + 6.0f - fSlow15)));
 			float fTemp227 = ((-(0.75f * fTemp226) > fRec12[1]) ? fConst58 : fConst95);
@@ -2695,7 +2697,7 @@ class mydsp : public dsp {
 			float fTemp238 = std::max<float>(fTemp237, fVec41[(IOTA0 - 128) & 255]);
 			fVec42[IOTA0 & 511] = fTemp238;
 			fVec43[IOTA0 & 511] = std::max<float>(fTemp238, fVec42[(IOTA0 - 256) & 511]);
-			float fTemp239 = fTemp222 + fTemp230 + 8.685889f * std::log(std::max<float>(1.1754944e-38f, std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(((iConst96) ? fTemp223 : -3.4028235e+38f), ((iConst97) ? fVec35[iConst96] : -3.4028235e+38f)), ((iConst98) ? fVec36[iConst99] : -3.4028235e+38f)), ((iConst100) ? fVec37[iConst101] : -3.4028235e+38f)), ((iConst102) ? fVec38[(IOTA0 - iConst103) & 31] : -3.4028235e+38f)), ((iConst104) ? fVec39[(IOTA0 - iConst105) & 63] : -3.4028235e+38f)), ((iConst106) ? fVec40[(IOTA0 - iConst107) & 127] : -3.4028235e+38f)), ((iConst108) ? fVec41[(IOTA0 - iConst109) & 255] : -3.4028235e+38f)), ((iConst110) ? fVec42[(IOTA0 - iConst111) & 511] : -3.4028235e+38f)), ((iConst112) ? fVec43[(IOTA0 - iConst113) & 511] : -3.4028235e+38f))));
+			float fTemp239 = fTemp222 + fTemp230 + 8.685889f * bbba_fastlog(std::max<float>(1.1754944e-38f, std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(((iConst96) ? fTemp223 : -3.4028235e+38f), ((iConst97) ? fVec35[iConst96] : -3.4028235e+38f)), ((iConst98) ? fVec36[iConst99] : -3.4028235e+38f)), ((iConst100) ? fVec37[iConst101] : -3.4028235e+38f)), ((iConst102) ? fVec38[(IOTA0 - iConst103) & 31] : -3.4028235e+38f)), ((iConst104) ? fVec39[(IOTA0 - iConst105) & 63] : -3.4028235e+38f)), ((iConst106) ? fVec40[(IOTA0 - iConst107) & 127] : -3.4028235e+38f)), ((iConst108) ? fVec41[(IOTA0 - iConst109) & 255] : -3.4028235e+38f)), ((iConst110) ? fVec42[(IOTA0 - iConst111) & 511] : -3.4028235e+38f)), ((iConst112) ? fVec43[(IOTA0 - iConst113) & 511] : -3.4028235e+38f))));
 			int iTemp240 = (fTemp239 > fSlow19) + (fTemp239 > fSlow20);
 			float fTemp241 = fSlow21 * (1.0f - 0.5f * fTemp8);
 			float fTemp242 = std::fabs(fTemp241);
@@ -2719,7 +2721,7 @@ class mydsp : public dsp {
 			float fTemp256 = fTemp255;
 			float fTemp257 = std::max<float>(std::fabs(0.70710677f * fRec80), std::fabs(0.70710677f * fRec85));
 			fVec44[0] = fTemp257;
-			float fTemp258 = fTemp256 + 8.685889f * std::log(std::max<float>(1.1754944e-38f, fTemp257));
+			float fTemp258 = fTemp256 + 8.685889f * bbba_fastlog(std::max<float>(1.1754944e-38f, fTemp257));
 			int iTemp259 = (fTemp258 > fSlow23) + (fTemp258 > fSlow16);
 			float fTemp260 = std::max<float>(0.0f, ((iTemp259 == 0) ? 0.0f : ((iTemp259 == 1) ? 0.5f * mydsp_faustpower2_f(fTemp258 + 7.5f - fSlow15) : fTemp258 + 7.0f - fSlow15)));
 			float fTemp261 = ((-(0.75f * fTemp260) > fRec138[1]) ? fConst117 : fConst116);
@@ -2745,7 +2747,7 @@ class mydsp : public dsp {
 			float fTemp272 = std::max<float>(fTemp271, fVec51[(IOTA0 - 128) & 255]);
 			fVec52[IOTA0 & 511] = fTemp272;
 			fVec53[IOTA0 & 511] = std::max<float>(fTemp272, fVec52[(IOTA0 - 256) & 511]);
-			float fTemp273 = fTemp256 + fTemp264 + 8.685889f * std::log(std::max<float>(1.1754944e-38f, std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(((iConst96) ? fTemp257 : -3.4028235e+38f), ((iConst97) ? fVec45[iConst96] : -3.4028235e+38f)), ((iConst98) ? fVec46[iConst99] : -3.4028235e+38f)), ((iConst100) ? fVec47[iConst101] : -3.4028235e+38f)), ((iConst102) ? fVec48[(IOTA0 - iConst103) & 31] : -3.4028235e+38f)), ((iConst104) ? fVec49[(IOTA0 - iConst105) & 63] : -3.4028235e+38f)), ((iConst106) ? fVec50[(IOTA0 - iConst107) & 127] : -3.4028235e+38f)), ((iConst108) ? fVec51[(IOTA0 - iConst109) & 255] : -3.4028235e+38f)), ((iConst110) ? fVec52[(IOTA0 - iConst111) & 511] : -3.4028235e+38f)), ((iConst112) ? fVec53[(IOTA0 - iConst113) & 511] : -3.4028235e+38f))));
+			float fTemp273 = fTemp256 + fTemp264 + 8.685889f * bbba_fastlog(std::max<float>(1.1754944e-38f, std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(((iConst96) ? fTemp257 : -3.4028235e+38f), ((iConst97) ? fVec45[iConst96] : -3.4028235e+38f)), ((iConst98) ? fVec46[iConst99] : -3.4028235e+38f)), ((iConst100) ? fVec47[iConst101] : -3.4028235e+38f)), ((iConst102) ? fVec48[(IOTA0 - iConst103) & 31] : -3.4028235e+38f)), ((iConst104) ? fVec49[(IOTA0 - iConst105) & 63] : -3.4028235e+38f)), ((iConst106) ? fVec50[(IOTA0 - iConst107) & 127] : -3.4028235e+38f)), ((iConst108) ? fVec51[(IOTA0 - iConst109) & 255] : -3.4028235e+38f)), ((iConst110) ? fVec52[(IOTA0 - iConst111) & 511] : -3.4028235e+38f)), ((iConst112) ? fVec53[(IOTA0 - iConst113) & 511] : -3.4028235e+38f))));
 			int iTemp274 = (fTemp273 > fSlow19) + (fTemp273 > fSlow20);
 			float fTemp275 = fTemp244 * std::max<float>(-12.0f, fTemp242 * ((iTemp274 == 0) ? fTemp273 + 12.0f - fSlow18 : ((iTemp274 == 1) ? -(0.083333336f * mydsp_faustpower2_f(fTemp273 + 9.0f - fSlow18)) : 0.0f)));
 			float fTemp276 = ((iTemp243) ? 0.2f : 0.006f);
@@ -2765,7 +2767,7 @@ class mydsp : public dsp {
 			float fTemp286 = fTemp285;
 			float fTemp287 = std::max<float>(std::fabs(0.70710677f * fRec100), std::fabs(0.70710677f * fRec105));
 			fVec54[0] = fTemp287;
-			float fTemp288 = fTemp286 + 8.685889f * std::log(std::max<float>(1.1754944e-38f, fTemp287));
+			float fTemp288 = fTemp286 + 8.685889f * bbba_fastlog(std::max<float>(1.1754944e-38f, fTemp287));
 			int iTemp289 = (fTemp288 > fSlow25) + (fTemp288 > fSlow26);
 			float fTemp290 = std::max<float>(0.0f, ((iTemp289 == 0) ? 0.0f : ((iTemp289 == 1) ? 0.5f * mydsp_faustpower2_f(fTemp288 + 11.5f - fSlow15) : fTemp288 + 11.0f - fSlow15)));
 			float fTemp291 = ((-(0.75f * fTemp290) > fRec141[1]) ? fConst116 : fConst6);
@@ -2791,7 +2793,7 @@ class mydsp : public dsp {
 			float fTemp302 = std::max<float>(fTemp301, fVec61[(IOTA0 - 128) & 255]);
 			fVec62[IOTA0 & 511] = fTemp302;
 			fVec63[IOTA0 & 511] = std::max<float>(fTemp302, fVec62[(IOTA0 - 256) & 511]);
-			float fTemp303 = fTemp286 + fTemp294 + 8.685889f * std::log(std::max<float>(1.1754944e-38f, std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(((iConst96) ? fTemp287 : -3.4028235e+38f), ((iConst97) ? fVec55[iConst96] : -3.4028235e+38f)), ((iConst98) ? fVec56[iConst99] : -3.4028235e+38f)), ((iConst100) ? fVec57[iConst101] : -3.4028235e+38f)), ((iConst102) ? fVec58[(IOTA0 - iConst103) & 31] : -3.4028235e+38f)), ((iConst104) ? fVec59[(IOTA0 - iConst105) & 63] : -3.4028235e+38f)), ((iConst106) ? fVec60[(IOTA0 - iConst107) & 127] : -3.4028235e+38f)), ((iConst108) ? fVec61[(IOTA0 - iConst109) & 255] : -3.4028235e+38f)), ((iConst110) ? fVec62[(IOTA0 - iConst111) & 511] : -3.4028235e+38f)), ((iConst112) ? fVec63[(IOTA0 - iConst113) & 511] : -3.4028235e+38f))));
+			float fTemp303 = fTemp286 + fTemp294 + 8.685889f * bbba_fastlog(std::max<float>(1.1754944e-38f, std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(((iConst96) ? fTemp287 : -3.4028235e+38f), ((iConst97) ? fVec55[iConst96] : -3.4028235e+38f)), ((iConst98) ? fVec56[iConst99] : -3.4028235e+38f)), ((iConst100) ? fVec57[iConst101] : -3.4028235e+38f)), ((iConst102) ? fVec58[(IOTA0 - iConst103) & 31] : -3.4028235e+38f)), ((iConst104) ? fVec59[(IOTA0 - iConst105) & 63] : -3.4028235e+38f)), ((iConst106) ? fVec60[(IOTA0 - iConst107) & 127] : -3.4028235e+38f)), ((iConst108) ? fVec61[(IOTA0 - iConst109) & 255] : -3.4028235e+38f)), ((iConst110) ? fVec62[(IOTA0 - iConst111) & 511] : -3.4028235e+38f)), ((iConst112) ? fVec63[(IOTA0 - iConst113) & 511] : -3.4028235e+38f))));
 			int iTemp304 = (fTemp303 > fSlow27) + (fTemp303 > fSlow28);
 			float fTemp305 = fTemp244 * std::max<float>(-12.0f, fTemp242 * ((iTemp304 == 0) ? fTemp303 + 13.0f - fSlow18 : ((iTemp304 == 1) ? -(0.083333336f * mydsp_faustpower2_f(fTemp303 + 1e+01f - fSlow18)) : 0.0f)));
 			float fTemp306 = ((iTemp243) ? 0.16f : 0.004f);
@@ -2811,7 +2813,7 @@ class mydsp : public dsp {
 			float fTemp316 = fTemp315;
 			float fTemp317 = std::max<float>(std::fabs(0.70710677f * fRec120), std::fabs(0.70710677f * fRec125));
 			fVec64[0] = fTemp317;
-			float fTemp318 = fTemp316 + 8.685889f * std::log(std::max<float>(1.1754944e-38f, fTemp317));
+			float fTemp318 = fTemp316 + 8.685889f * bbba_fastlog(std::max<float>(1.1754944e-38f, fTemp317));
 			int iTemp319 = (fTemp318 > fSlow30) + (fTemp318 > fSlow25);
 			float fTemp320 = std::max<float>(0.0f, ((iTemp319 == 0) ? 0.0f : ((iTemp319 == 1) ? 0.5f * mydsp_faustpower2_f(fTemp318 + 12.5f - fSlow15) : fTemp318 + 12.0f - fSlow15)));
 			float fTemp321 = ((-(0.75f * fTemp320) > fRec144[1]) ? fConst122 : fConst121);
@@ -2837,7 +2839,7 @@ class mydsp : public dsp {
 			float fTemp332 = std::max<float>(fTemp331, fVec71[(IOTA0 - 128) & 255]);
 			fVec72[IOTA0 & 511] = fTemp332;
 			fVec73[IOTA0 & 511] = std::max<float>(fTemp332, fVec72[(IOTA0 - 256) & 511]);
-			float fTemp333 = fTemp316 + fTemp324 + 8.685889f * std::log(std::max<float>(1.1754944e-38f, std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(((iConst96) ? fTemp317 : -3.4028235e+38f), ((iConst97) ? fVec65[iConst96] : -3.4028235e+38f)), ((iConst98) ? fVec66[iConst99] : -3.4028235e+38f)), ((iConst100) ? fVec67[iConst101] : -3.4028235e+38f)), ((iConst102) ? fVec68[(IOTA0 - iConst103) & 31] : -3.4028235e+38f)), ((iConst104) ? fVec69[(IOTA0 - iConst105) & 63] : -3.4028235e+38f)), ((iConst106) ? fVec70[(IOTA0 - iConst107) & 127] : -3.4028235e+38f)), ((iConst108) ? fVec71[(IOTA0 - iConst109) & 255] : -3.4028235e+38f)), ((iConst110) ? fVec72[(IOTA0 - iConst111) & 511] : -3.4028235e+38f)), ((iConst112) ? fVec73[(IOTA0 - iConst113) & 511] : -3.4028235e+38f))));
+			float fTemp333 = fTemp316 + fTemp324 + 8.685889f * bbba_fastlog(std::max<float>(1.1754944e-38f, std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(((iConst96) ? fTemp317 : -3.4028235e+38f), ((iConst97) ? fVec65[iConst96] : -3.4028235e+38f)), ((iConst98) ? fVec66[iConst99] : -3.4028235e+38f)), ((iConst100) ? fVec67[iConst101] : -3.4028235e+38f)), ((iConst102) ? fVec68[(IOTA0 - iConst103) & 31] : -3.4028235e+38f)), ((iConst104) ? fVec69[(IOTA0 - iConst105) & 63] : -3.4028235e+38f)), ((iConst106) ? fVec70[(IOTA0 - iConst107) & 127] : -3.4028235e+38f)), ((iConst108) ? fVec71[(IOTA0 - iConst109) & 255] : -3.4028235e+38f)), ((iConst110) ? fVec72[(IOTA0 - iConst111) & 511] : -3.4028235e+38f)), ((iConst112) ? fVec73[(IOTA0 - iConst113) & 511] : -3.4028235e+38f))));
 			int iTemp334 = (fTemp333 > fSlow31) + (fTemp333 > fSlow32);
 			float fTemp335 = fTemp244 * std::max<float>(-12.0f, fTemp242 * ((iTemp334 == 0) ? fTemp333 + 14.0f - fSlow18 : ((iTemp334 == 1) ? -(0.083333336f * mydsp_faustpower2_f(fTemp333 + 11.0f - fSlow18)) : 0.0f)));
 			float fTemp336 = ((iTemp243) ? 0.08f : 0.002f);
@@ -2857,7 +2859,7 @@ class mydsp : public dsp {
 			float fTemp346 = fTemp345;
 			float fTemp347 = std::max<float>(std::fabs(0.70710677f * fRec70), std::fabs(0.70710677f * fRec75));
 			fVec74[0] = fTemp347;
-			float fTemp348 = fTemp346 + 8.685889f * std::log(std::max<float>(1.1754944e-38f, fTemp347));
+			float fTemp348 = fTemp346 + 8.685889f * bbba_fastlog(std::max<float>(1.1754944e-38f, fTemp347));
 			int iTemp349 = (fTemp348 > fSlow16) + (fTemp348 > fSlow17);
 			float fTemp350 = std::max<float>(0.0f, ((iTemp349 == 0) ? 0.0f : ((iTemp349 == 1) ? 0.5f * mydsp_faustpower2_f(fTemp348 + 6.5f - fSlow15) : fTemp348 + 6.0f - fSlow15)));
 			float fTemp351 = ((-(0.75f * fTemp350) > fRec147[1]) ? fConst126 : fConst125);
@@ -2883,7 +2885,7 @@ class mydsp : public dsp {
 			float fTemp362 = std::max<float>(fTemp361, fVec81[(IOTA0 - 128) & 255]);
 			fVec82[IOTA0 & 511] = fTemp362;
 			fVec83[IOTA0 & 511] = std::max<float>(fTemp362, fVec82[(IOTA0 - 256) & 511]);
-			float fTemp363 = fTemp346 + fTemp354 + 8.685889f * std::log(std::max<float>(1.1754944e-38f, std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(((iConst96) ? fTemp347 : -3.4028235e+38f), ((iConst97) ? fVec75[iConst96] : -3.4028235e+38f)), ((iConst98) ? fVec76[iConst99] : -3.4028235e+38f)), ((iConst100) ? fVec77[iConst101] : -3.4028235e+38f)), ((iConst102) ? fVec78[(IOTA0 - iConst103) & 31] : -3.4028235e+38f)), ((iConst104) ? fVec79[(IOTA0 - iConst105) & 63] : -3.4028235e+38f)), ((iConst106) ? fVec80[(IOTA0 - iConst107) & 127] : -3.4028235e+38f)), ((iConst108) ? fVec81[(IOTA0 - iConst109) & 255] : -3.4028235e+38f)), ((iConst110) ? fVec82[(IOTA0 - iConst111) & 511] : -3.4028235e+38f)), ((iConst112) ? fVec83[(IOTA0 - iConst113) & 511] : -3.4028235e+38f))));
+			float fTemp363 = fTemp346 + fTemp354 + 8.685889f * bbba_fastlog(std::max<float>(1.1754944e-38f, std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(((iConst96) ? fTemp347 : -3.4028235e+38f), ((iConst97) ? fVec75[iConst96] : -3.4028235e+38f)), ((iConst98) ? fVec76[iConst99] : -3.4028235e+38f)), ((iConst100) ? fVec77[iConst101] : -3.4028235e+38f)), ((iConst102) ? fVec78[(IOTA0 - iConst103) & 31] : -3.4028235e+38f)), ((iConst104) ? fVec79[(IOTA0 - iConst105) & 63] : -3.4028235e+38f)), ((iConst106) ? fVec80[(IOTA0 - iConst107) & 127] : -3.4028235e+38f)), ((iConst108) ? fVec81[(IOTA0 - iConst109) & 255] : -3.4028235e+38f)), ((iConst110) ? fVec82[(IOTA0 - iConst111) & 511] : -3.4028235e+38f)), ((iConst112) ? fVec83[(IOTA0 - iConst113) & 511] : -3.4028235e+38f))));
 			int iTemp364 = (fTemp363 > fSlow19) + (fTemp363 > fSlow20);
 			float fTemp365 = fTemp244 * std::max<float>(-12.0f, fTemp242 * ((iTemp364 == 0) ? fTemp363 + 12.0f - fSlow18 : ((iTemp364 == 1) ? -(0.083333336f * mydsp_faustpower2_f(fTemp363 + 9.0f - fSlow18)) : 0.0f)));
 			float fTemp366 = ((iTemp243) ? 0.2f : 0.007f);
@@ -2903,7 +2905,7 @@ class mydsp : public dsp {
 			float fTemp376 = fTemp375;
 			float fTemp377 = std::max<float>(std::fabs(0.70710677f * fRec90), std::fabs(0.70710677f * fRec95));
 			fVec84[0] = fTemp377;
-			float fTemp378 = fTemp376 + 8.685889f * std::log(std::max<float>(1.1754944e-38f, fTemp377));
+			float fTemp378 = fTemp376 + 8.685889f * bbba_fastlog(std::max<float>(1.1754944e-38f, fTemp377));
 			int iTemp379 = (fTemp378 > fSlow35) + (fTemp378 > fSlow23);
 			float fTemp380 = std::max<float>(0.0f, ((iTemp379 == 0) ? 0.0f : ((iTemp379 == 1) ? 0.5f * mydsp_faustpower2_f(fTemp378 + 8.5f - fSlow15) : fTemp378 + 8.0f - fSlow15)));
 			float fTemp381 = ((-(0.75f * fTemp380) > fRec150[1]) ? fConst129 : fConst122);
@@ -2929,7 +2931,7 @@ class mydsp : public dsp {
 			float fTemp392 = std::max<float>(fTemp391, fVec91[(IOTA0 - 128) & 255]);
 			fVec92[IOTA0 & 511] = fTemp392;
 			fVec93[IOTA0 & 511] = std::max<float>(fTemp392, fVec92[(IOTA0 - 256) & 511]);
-			float fTemp393 = fTemp376 + fTemp384 + 8.685889f * std::log(std::max<float>(1.1754944e-38f, std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(((iConst96) ? fTemp377 : -3.4028235e+38f), ((iConst97) ? fVec85[iConst96] : -3.4028235e+38f)), ((iConst98) ? fVec86[iConst99] : -3.4028235e+38f)), ((iConst100) ? fVec87[iConst101] : -3.4028235e+38f)), ((iConst102) ? fVec88[(IOTA0 - iConst103) & 31] : -3.4028235e+38f)), ((iConst104) ? fVec89[(IOTA0 - iConst105) & 63] : -3.4028235e+38f)), ((iConst106) ? fVec90[(IOTA0 - iConst107) & 127] : -3.4028235e+38f)), ((iConst108) ? fVec91[(IOTA0 - iConst109) & 255] : -3.4028235e+38f)), ((iConst110) ? fVec92[(IOTA0 - iConst111) & 511] : -3.4028235e+38f)), ((iConst112) ? fVec93[(IOTA0 - iConst113) & 511] : -3.4028235e+38f))));
+			float fTemp393 = fTemp376 + fTemp384 + 8.685889f * bbba_fastlog(std::max<float>(1.1754944e-38f, std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(((iConst96) ? fTemp377 : -3.4028235e+38f), ((iConst97) ? fVec85[iConst96] : -3.4028235e+38f)), ((iConst98) ? fVec86[iConst99] : -3.4028235e+38f)), ((iConst100) ? fVec87[iConst101] : -3.4028235e+38f)), ((iConst102) ? fVec88[(IOTA0 - iConst103) & 31] : -3.4028235e+38f)), ((iConst104) ? fVec89[(IOTA0 - iConst105) & 63] : -3.4028235e+38f)), ((iConst106) ? fVec90[(IOTA0 - iConst107) & 127] : -3.4028235e+38f)), ((iConst108) ? fVec91[(IOTA0 - iConst109) & 255] : -3.4028235e+38f)), ((iConst110) ? fVec92[(IOTA0 - iConst111) & 511] : -3.4028235e+38f)), ((iConst112) ? fVec93[(IOTA0 - iConst113) & 511] : -3.4028235e+38f))));
 			int iTemp394 = (fTemp393 > fSlow19) + (fTemp393 > fSlow20);
 			float fTemp395 = fTemp244 * std::max<float>(-12.0f, fTemp242 * ((iTemp394 == 0) ? fTemp393 + 12.0f - fSlow18 : ((iTemp394 == 1) ? -(0.083333336f * mydsp_faustpower2_f(fTemp393 + 9.0f - fSlow18)) : 0.0f)));
 			float fTemp396 = ((iTemp243) ? 0.2f : 0.005f);
@@ -2949,7 +2951,7 @@ class mydsp : public dsp {
 			float fTemp406 = fTemp405;
 			float fTemp407 = std::max<float>(std::fabs(0.70710677f * fRec110), std::fabs(0.70710677f * fRec115));
 			fVec94[0] = fTemp407;
-			float fTemp408 = fTemp406 + 8.685889f * std::log(std::max<float>(1.1754944e-38f, fTemp407));
+			float fTemp408 = fTemp406 + 8.685889f * bbba_fastlog(std::max<float>(1.1754944e-38f, fTemp407));
 			int iTemp409 = (fTemp408 > fSlow30) + (fTemp408 > fSlow25);
 			float fTemp410 = std::max<float>(0.0f, ((iTemp409 == 0) ? 0.0f : ((iTemp409 == 1) ? 0.5f * mydsp_faustpower2_f(fTemp408 + 12.5f - fSlow15) : fTemp408 + 12.0f - fSlow15)));
 			float fTemp411 = ((-(0.75f * fTemp410) > fRec153[1]) ? fConst122 : fConst132);
@@ -2975,7 +2977,7 @@ class mydsp : public dsp {
 			float fTemp422 = std::max<float>(fTemp421, fVec101[(IOTA0 - 128) & 255]);
 			fVec102[IOTA0 & 511] = fTemp422;
 			fVec103[IOTA0 & 511] = std::max<float>(fTemp422, fVec102[(IOTA0 - 256) & 511]);
-			float fTemp423 = fTemp406 + fTemp414 + 8.685889f * std::log(std::max<float>(1.1754944e-38f, std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(((iConst96) ? fTemp407 : -3.4028235e+38f), ((iConst97) ? fVec95[iConst96] : -3.4028235e+38f)), ((iConst98) ? fVec96[iConst99] : -3.4028235e+38f)), ((iConst100) ? fVec97[iConst101] : -3.4028235e+38f)), ((iConst102) ? fVec98[(IOTA0 - iConst103) & 31] : -3.4028235e+38f)), ((iConst104) ? fVec99[(IOTA0 - iConst105) & 63] : -3.4028235e+38f)), ((iConst106) ? fVec100[(IOTA0 - iConst107) & 127] : -3.4028235e+38f)), ((iConst108) ? fVec101[(IOTA0 - iConst109) & 255] : -3.4028235e+38f)), ((iConst110) ? fVec102[(IOTA0 - iConst111) & 511] : -3.4028235e+38f)), ((iConst112) ? fVec103[(IOTA0 - iConst113) & 511] : -3.4028235e+38f))));
+			float fTemp423 = fTemp406 + fTemp414 + 8.685889f * bbba_fastlog(std::max<float>(1.1754944e-38f, std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(((iConst96) ? fTemp407 : -3.4028235e+38f), ((iConst97) ? fVec95[iConst96] : -3.4028235e+38f)), ((iConst98) ? fVec96[iConst99] : -3.4028235e+38f)), ((iConst100) ? fVec97[iConst101] : -3.4028235e+38f)), ((iConst102) ? fVec98[(IOTA0 - iConst103) & 31] : -3.4028235e+38f)), ((iConst104) ? fVec99[(IOTA0 - iConst105) & 63] : -3.4028235e+38f)), ((iConst106) ? fVec100[(IOTA0 - iConst107) & 127] : -3.4028235e+38f)), ((iConst108) ? fVec101[(IOTA0 - iConst109) & 255] : -3.4028235e+38f)), ((iConst110) ? fVec102[(IOTA0 - iConst111) & 511] : -3.4028235e+38f)), ((iConst112) ? fVec103[(IOTA0 - iConst113) & 511] : -3.4028235e+38f))));
 			int iTemp424 = (fTemp423 > fSlow27) + (fTemp423 > fSlow28);
 			float fTemp425 = fTemp244 * std::max<float>(-12.0f, fTemp242 * ((iTemp424 == 0) ? fTemp423 + 13.0f - fSlow18 : ((iTemp424 == 1) ? -(0.083333336f * mydsp_faustpower2_f(fTemp423 + 1e+01f - fSlow18)) : 0.0f)));
 			float fTemp426 = ((iTemp243) ? 0.12f : 0.003f);
@@ -2995,7 +2997,7 @@ class mydsp : public dsp {
 			float fTemp436 = fTemp435;
 			float fTemp437 = std::max<float>(std::fabs(0.70710677f * fRec130), std::fabs(0.70710677f * fRec135));
 			fVec104[0] = fTemp437;
-			float fTemp438 = fTemp436 + 8.685889f * std::log(std::max<float>(1.1754944e-38f, fTemp437));
+			float fTemp438 = fTemp436 + 8.685889f * bbba_fastlog(std::max<float>(1.1754944e-38f, fTemp437));
 			int iTemp439 = (fTemp438 > fSlow38) + (fTemp438 > fSlow30);
 			float fTemp440 = std::max<float>(0.0f, ((iTemp439 == 0) ? 0.0f : ((iTemp439 == 1) ? 0.5f * mydsp_faustpower2_f(fTemp438 + 13.5f - fSlow15) : fTemp438 + 13.0f - fSlow15)));
 			float fTemp441 = ((-(0.75f * fTemp440) > fRec156[1]) ? fConst122 : fConst134);
@@ -3021,7 +3023,7 @@ class mydsp : public dsp {
 			float fTemp452 = std::max<float>(fTemp451, fVec111[(IOTA0 - 128) & 255]);
 			fVec112[IOTA0 & 511] = fTemp452;
 			fVec113[IOTA0 & 511] = std::max<float>(fTemp452, fVec112[(IOTA0 - 256) & 511]);
-			float fTemp453 = fTemp436 + fTemp444 + 8.685889f * std::log(std::max<float>(1.1754944e-38f, std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(((iConst96) ? fTemp437 : -3.4028235e+38f), ((iConst97) ? fVec105[iConst96] : -3.4028235e+38f)), ((iConst98) ? fVec106[iConst99] : -3.4028235e+38f)), ((iConst100) ? fVec107[iConst101] : -3.4028235e+38f)), ((iConst102) ? fVec108[(IOTA0 - iConst103) & 31] : -3.4028235e+38f)), ((iConst104) ? fVec109[(IOTA0 - iConst105) & 63] : -3.4028235e+38f)), ((iConst106) ? fVec110[(IOTA0 - iConst107) & 127] : -3.4028235e+38f)), ((iConst108) ? fVec111[(IOTA0 - iConst109) & 255] : -3.4028235e+38f)), ((iConst110) ? fVec112[(IOTA0 - iConst111) & 511] : -3.4028235e+38f)), ((iConst112) ? fVec113[(IOTA0 - iConst113) & 511] : -3.4028235e+38f))));
+			float fTemp453 = fTemp436 + fTemp444 + 8.685889f * bbba_fastlog(std::max<float>(1.1754944e-38f, std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(std::max<float>(((iConst96) ? fTemp437 : -3.4028235e+38f), ((iConst97) ? fVec105[iConst96] : -3.4028235e+38f)), ((iConst98) ? fVec106[iConst99] : -3.4028235e+38f)), ((iConst100) ? fVec107[iConst101] : -3.4028235e+38f)), ((iConst102) ? fVec108[(IOTA0 - iConst103) & 31] : -3.4028235e+38f)), ((iConst104) ? fVec109[(IOTA0 - iConst105) & 63] : -3.4028235e+38f)), ((iConst106) ? fVec110[(IOTA0 - iConst107) & 127] : -3.4028235e+38f)), ((iConst108) ? fVec111[(IOTA0 - iConst109) & 255] : -3.4028235e+38f)), ((iConst110) ? fVec112[(IOTA0 - iConst111) & 511] : -3.4028235e+38f)), ((iConst112) ? fVec113[(IOTA0 - iConst113) & 511] : -3.4028235e+38f))));
 			int iTemp454 = (fTemp453 > fSlow39) + (fTemp453 > fSlow40);
 			float fTemp455 = fTemp244 * std::max<float>(-12.0f, fTemp242 * ((iTemp454 == 0) ? fTemp453 + 15.0f - fSlow18 : ((iTemp454 == 1) ? -(0.083333336f * mydsp_faustpower2_f(fTemp453 + 12.0f - fSlow18)) : 0.0f)));
 			float fTemp456 = ((iTemp243) ? 0.05f : 0.001f);
@@ -3033,14 +3035,14 @@ class mydsp : public dsp {
 			fRec158[0] = ((std::fabs(fTemp461) > 1.1754944e-38f) ? fTemp461 : 0.0f);
 			fVbargraph36 = static_cast<FAUSTFLOAT>(fRec158[0]);
 			float fTemp462 = fTemp444 + fRec158[0] + fTemp436;
-			float fTemp463 = std::exp(0.057564627f * (1.35422f * fTemp252 + 0.22165f * fTemp282 + 0.01302f * fTemp312 + 0.00069f * fTemp342 - (0.77469f * fTemp372 + 0.05398f * fTemp402 + 0.00309f * fTemp432 + 0.00013f * fTemp462)));
-			float fTemp464 = std::exp(0.057564627f * (1.80799f * fTemp372 + 0.25175f * fTemp402 + 0.01449f * fTemp432 + 0.00059f * fTemp462 - (0.77301f * fTemp252 + 0.91783f * fTemp282 + 0.06104f * fTemp312 + 0.00325f * fTemp342)));
-			float fTemp465 = std::exp(0.057564627f * (0.21506f * fTemp252 + 1.85152f * fTemp282 + 0.25042f * fTemp312 + 0.0134f * fTemp342 - (0.9089f * fTemp372 + 0.91688f * fTemp402 + 0.05976f * fTemp432 + 0.00243f * fTemp462)));
-			float fTemp466 = std::exp(0.057564627f * (0.25035f * fTemp372 + 1.84578f * fTemp402 + 0.24485f * fTemp432 + 0.00999f * fTemp462 - (0.05244f * fTemp252 + 0.9186f * fTemp282 + 0.91077f * fTemp312 + 0.05519f * fTemp342)));
-			float fTemp467 = std::exp(0.057564627f * (0.0127f * fTemp252 + 0.25175f * fTemp282 + 1.83204f * fTemp312 + 0.22587f * fTemp342 - (0.06095f * fTemp372 + 0.91263f * fTemp402 + 0.89004f * fTemp432 + 0.04111f * fTemp462)));
-			float fTemp468 = std::exp(0.057564627f * (0.01451f * fTemp372 + 0.24587f * fTemp402 + 1.78298f * fTemp432 + 0.16725f * fTemp462 - (0.00302f * fTemp252 + 0.06024f * fTemp282 + 0.89053f * fTemp312 + 0.81733f * fTemp342)));
-			float fTemp469 = std::exp(0.057564627f * (0.00068f * fTemp252 + 0.0135f * fTemp282 + 0.22574f * fTemp312 + 1.62165f * fTemp342 - (0.00325f * fTemp372 + 0.05536f * fTemp402 + 0.81715f * fTemp432 + 0.60264f * fTemp462)));
-			float fTemp470 = std::exp(0.057564627f * (0.00059f * fTemp372 + 0.01003f * fTemp402 + 0.16735f * fTemp432 + 1.23852f * fTemp462 - (0.00012f * fTemp252 + 0.00245f * fTemp282 + 0.04112f * fTemp312 + 0.6028f * fTemp342)));
+			float fTemp463 = bbba_fastexp(0.057564627f * (1.35422f * fTemp252 + 0.22165f * fTemp282 + 0.01302f * fTemp312 + 0.00069f * fTemp342 - (0.77469f * fTemp372 + 0.05398f * fTemp402 + 0.00309f * fTemp432 + 0.00013f * fTemp462)));
+			float fTemp464 = bbba_fastexp(0.057564627f * (1.80799f * fTemp372 + 0.25175f * fTemp402 + 0.01449f * fTemp432 + 0.00059f * fTemp462 - (0.77301f * fTemp252 + 0.91783f * fTemp282 + 0.06104f * fTemp312 + 0.00325f * fTemp342)));
+			float fTemp465 = bbba_fastexp(0.057564627f * (0.21506f * fTemp252 + 1.85152f * fTemp282 + 0.25042f * fTemp312 + 0.0134f * fTemp342 - (0.9089f * fTemp372 + 0.91688f * fTemp402 + 0.05976f * fTemp432 + 0.00243f * fTemp462)));
+			float fTemp466 = bbba_fastexp(0.057564627f * (0.25035f * fTemp372 + 1.84578f * fTemp402 + 0.24485f * fTemp432 + 0.00999f * fTemp462 - (0.05244f * fTemp252 + 0.9186f * fTemp282 + 0.91077f * fTemp312 + 0.05519f * fTemp342)));
+			float fTemp467 = bbba_fastexp(0.057564627f * (0.0127f * fTemp252 + 0.25175f * fTemp282 + 1.83204f * fTemp312 + 0.22587f * fTemp342 - (0.06095f * fTemp372 + 0.91263f * fTemp402 + 0.89004f * fTemp432 + 0.04111f * fTemp462)));
+			float fTemp468 = bbba_fastexp(0.057564627f * (0.01451f * fTemp372 + 0.24587f * fTemp402 + 1.78298f * fTemp432 + 0.16725f * fTemp462 - (0.00302f * fTemp252 + 0.06024f * fTemp282 + 0.89053f * fTemp312 + 0.81733f * fTemp342)));
+			float fTemp469 = bbba_fastexp(0.057564627f * (0.00068f * fTemp252 + 0.0135f * fTemp282 + 0.22574f * fTemp312 + 1.62165f * fTemp342 - (0.00325f * fTemp372 + 0.05536f * fTemp402 + 0.81715f * fTemp432 + 0.60264f * fTemp462)));
+			float fTemp470 = bbba_fastexp(0.057564627f * (0.00059f * fTemp372 + 0.01003f * fTemp402 + 0.16735f * fTemp432 + 1.23852f * fTemp462 - (0.00012f * fTemp252 + 0.00245f * fTemp282 + 0.04112f * fTemp312 + 0.6028f * fTemp342)));
 			float fTemp471 = fConst135 + fConst136 * fTemp470;
 			float fTemp472 = std::min<float>(3.4028235e+38f, (fRec177[1] + fConst90 * (fTemp43 - fRec178[1])) / fTemp471);
 			float fTemp473 = fTemp470 * fTemp472;

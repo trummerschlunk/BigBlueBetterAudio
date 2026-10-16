@@ -241,8 +241,22 @@ preFilter = preFilter_hp with {
 // 10^(x/20) == e^(x*ln10/20) and 20*log10(x) == ln(x)*20/ln10, so exp/log can
 // replace pow/log10 with identical results to float precision. powf is much
 // more expensive than expf on the wasm/emscripten target in particular.
-lin2db(x) = log(max(ma.MIN, x)) * 8.685889638065035;    // 20/ln(10)
-db2lin(x) = exp(x * 0.11512925464970229);               // ln(10)/20
+lin2db(x) = ln(max(ma.MIN, x)) * 8.685889638065035;     // 20/ln(10)
+db2lin(x) = ex(x * 0.11512925464970229);                // ln(10)/20
+
+// Inline polynomial log/exp from plugin/bbba_fastmath.h, accurate to 1e-4 dB.
+// They replace 18 logf and 8 expf calls per sample - a third of the DSP's time
+// in the wasm build. The Faust IDE and faustwasm cannot link a C helper, so set
+// fastmath = 0 there; only the reachable branch is compiled.
+fastmath = 1;
+ln = lnOf(fastmath) with {
+    lnOf(0) = log;
+    lnOf(1) = ffunction(float bbba_fastlog(float), "bbba_fastmath.h", "");
+};
+ex = exOf(fastmath) with {
+    exOf(0) = exp;
+    exOf(1) = ffunction(float bbba_fastexp(float), "bbba_fastmath.h", "");
+};
 
 // ---- routing helpers (shared by the analysis layer) ------------------------
 // Interleave two n-buses into n pairs.
