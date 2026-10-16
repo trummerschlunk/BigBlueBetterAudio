@@ -30,7 +30,8 @@ FILES_DSP = \
 	deps/rnnoise/src/pitch.c \
 	deps/rnnoise/src/rnn.c \
 	deps/rnnoise/src/rnnoise_tables.c \
-	deps/rnnoise-model-data/rnnoise_data.c
+	deps/rnnoise-model-data/rnnoise_data.c \
+	plugin/SpeexResampler.c
 
 ifeq ($(WASM),true)
 FILES_DSP += deps/rnnoise/src/denoise.c
@@ -71,6 +72,7 @@ BASE_FLAGS += -DFLOAT_APPROX
 BASE_FLAGS += -DRNNOISE_EXPORT=
 BASE_FLAGS += -Ideps/rnnoise/include
 BASE_FLAGS += -Ideps/rnnoise/src
+BASE_FLAGS += -Ideps/speexdsp/include/speex
 BUILD_C_FLAGS += -Ideps/rnnoise-model-data
 BUILD_CXX_FLAGS += -std=gnu++14
 BUILD_CXX_FLAGS += -Ideps/dpf-widgets/opengl

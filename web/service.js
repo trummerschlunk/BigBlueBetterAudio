@@ -1,11 +1,11 @@
 
 // files loaded during loadWasmProcessorFiles
 const loadedFiles = {
-    // store first caught error
-    error: null,
-    // BBBA-mapi.wasm
-    wasmBlob: null,
-    // BBBA-mapi.js
+    // BBBA-mapi.wasm or BBBA-nosimd-mapi.wasm, depending on the browser
+    wasmURL: null,
+    // compiled WebAssembly.Module, shared by every processor instance
+    wasmModule: null,
+    // BBBA-mapi.js (emscripten glue)
     wasmJS: null,
     // mapi-proc.js
     worklet: null,
@@ -33,17 +33,17 @@ let audioGraph = { source: null, sinks: [], inserted: false };
 //    constraint toggle) leaked a running context. Browsers cap these at around
 //    six per page, after which the page simply stops working.
 //
-// Pinned to 48 kHz because rnnoise is a 48 kHz model with a fixed 480-sample
-// frame and there is no resampler in the build; the browser resamples the input
-// for us. Without this the context follows the output device, which is 44.1 kHz
-// on plenty of hardware.
+// Pinned to 48 kHz by default because the processor runs at 48 kHz internally
+// (rnnoise is a 48 kHz model); at any other context rate it resamples in and
+// out itself, at some CPU cost. Without this the context follows the output
+// device, which is 44.1 kHz on plenty of hardware.
 let sharedAudioContext = null;
 
-// Whether to pin the context to 48 kHz. rnnoise needs it, but pinning forces
-// the browser to resample both the mic in and the speakers out when the device
-// runs at another rate, and Firefox cannot be asked for a 48 kHz capture at all
-// (sampleRate is absent from its getSupportedConstraints). Exposed so the two
-// can be compared by ear.
+// Whether to pin the context to 48 kHz. Pinning saves the processor's own
+// resampling, but forces the browser to resample both the mic in and the
+// speakers out when the device runs at another rate, and Firefox cannot be
+// asked for a 48 kHz capture at all (sampleRate is absent from its
+// getSupportedConstraints). Exposed so the two can be compared by ear.
 let force48k = true;
 
 const setForce48k = (on) => { force48k = !!on; };
@@ -76,7 +76,7 @@ const ensureAudioContext = () => {
         }
         if (sharedAudioContext.sampleRate !== 48000)
             console.warn('AudioContext is running at ' + sharedAudioContext.sampleRate +
-                         ' Hz; rnnoise expects 48000 Hz and will be degraded');
+                         ' Hz; the processor resamples to 48000 Hz internally, at some extra CPU cost');
     }
     if (sharedAudioContext.state === 'suspended')
         sharedAudioContext.resume().catch(err => console.warn('resume failed', err));
@@ -173,6 +173,60 @@ const createSourceNode = (audioContext, stream) => {
     return audioContext.createMediaStreamSource(stream);
 };
 
+// Create the worklet node and wait until its plugin instance is running.
+// Works on any BaseAudioContext, so it can be tested offline.
+const createWorkletNode = (audioContext) => {
+    // addModule re-runs the worklet script, and registerProcessor throws
+    // NotSupportedError on a duplicate name. The context is shared across
+    // restarts now, so only add it once. The emscripten glue goes in front of
+    // the processor in the same module, which defines mapi_bbba there without
+    // an eval (so a CSP without 'unsafe-eval' is fine).
+    const addModuleOnce = () => {
+        if (audioContext.__mapiModuleAdded)
+            return Promise.resolve();
+        const processorBlob = new Blob([loadedFiles.wasmJS, '\n', loadedFiles.worklet], { type: 'text/javascript' });
+        const processorURL = URL.createObjectURL(processorBlob);
+        return audioContext.audioWorklet.addModule(processorURL).then(() => {
+            audioContext.__mapiModuleAdded = true;
+            URL.revokeObjectURL(processorURL);
+        });
+    };
+
+    return addModuleOnce().then(() => new Promise((resolve, reject) => {
+        const options = {
+            // 'explicit' makes the browser downmix stereo capture to
+            // mono; the default 'max' would ignore channelCount and
+            // the processor would only see the left channel.
+            channelCount: 1,
+            channelCountMode: 'explicit',
+            numberOfInputs: 1,
+            numberOfOutputs: 1,
+            outputChannelCount: [1],
+        };
+        const processor = new AudioWorkletNode(audioContext, 'mapi-proc', options);
+        processor.port.onmessage = event => {
+            switch (event.data?.type)
+            {
+            case 'loaded':
+                resolve(processor);
+                break;
+            case 'error':
+                reject(event.data.error);
+                break;
+            case 'need-bytes':
+                // this browser cannot pass a compiled module to the worklet
+                fetchBytes(loadedFiles.wasmURL).then(bytes => {
+                    processor.port.postMessage({ type: 'init', wasm: bytes }, [bytes]);
+                }).catch(reject);
+                break;
+            }
+        };
+        // The compiled module is shared with the worklet instead of copied.
+        // The worklet only instantiates it once per context.
+        processor.port.postMessage({ type: 'init', wasm: loadedFiles.wasmModule });
+    }));
+};
+
 const createWasmProcessor = (audioContext, stream) => {
     return new Promise((resolve, reject) => {
         const contextSource = createSourceNode(audioContext, stream);
@@ -181,46 +235,15 @@ const createWasmProcessor = (audioContext, stream) => {
         if (! navigator.userAgent.match(/Android/i)) {
             console.log("Using Audio Worklet");
 
-            // addModule re-runs the worklet script, and registerProcessor throws
-            // NotSupportedError on a duplicate name. The context is shared across
-            // restarts now, so only add it once.
-            const addModuleOnce = () => {
-                if (audioContext.__mapiModuleAdded)
-                    return Promise.resolve();
-                const processorBlob = new Blob([loadedFiles.worklet], { type: 'text/javascript' });
-                const processorURL = URL.createObjectURL(processorBlob);
-                return audioContext.audioWorklet.addModule(processorURL).then(() => {
-                    audioContext.__mapiModuleAdded = true;
-                    URL.revokeObjectURL(processorURL);
-                });
-            };
-
-            addModuleOnce()
-            .then(() => {
-                const options = {
-                    channelCount: 1,
-                    numberOfInputs: 1,
-                    numberOfOutputs: 1,
-                    outputChannelCount: [1],
-                };
-                const processor = new AudioWorkletNode(audioContext, 'mapi-proc', options);
-                processor.port.onmessage = event => {
-                    if (event.data?.type == 'loaded') {
-                        audioProcessor = processor;
-                        audioGraph = { source: contextSource,
-                                       sinks: [contextDestination],
-                                       inserted: true };
-                        contextSource.connect(audioProcessor);
-                        audioProcessor.connect(contextDestination);
-                        resolve(contextDestination.stream);
-                    }
-                    else if (event.data?.type == 'error') {
-                        reject(event.data.error);
-                    }
-                };
-                processor.port.postMessage({ type: 'init', wasm: loadedFiles.wasmBlob, js: loadedFiles.wasmJS });
-            })
-            .catch(reject);
+            createWorkletNode(audioContext).then(processor => {
+                audioProcessor = processor;
+                audioGraph = { source: contextSource,
+                               sinks: [contextDestination],
+                               inserted: true };
+                contextSource.connect(audioProcessor);
+                audioProcessor.connect(contextDestination);
+                resolve(contextDestination.stream);
+            }).catch(reject);
             return;
         }
 
@@ -239,9 +262,9 @@ const createWasmProcessor = (audioContext, stream) => {
         // create the wasm module and instance
         create_module_bbba({
             instantiateWasm: (imports, successCallback) => {
-                WebAssembly.instantiate(loadedFiles.wasmBlob, imports)
-                .then(output => {
-                    successCallback(output.instance, output.module);
+                WebAssembly.instantiate(loadedFiles.wasmModule, imports)
+                .then(instance => {
+                    successCallback(instance, loadedFiles.wasmModule);
                 })
                 .catch(reject);
                 return {};
@@ -251,7 +274,15 @@ const createWasmProcessor = (audioContext, stream) => {
 
                 const audioData = module._malloc(module.HEAPF32.BYTES_PER_ELEMENT * bufferSize);
                 const audioPtrs = module._malloc(module.HEAPU32.BYTES_PER_ELEMENT);
-                module.HEAPU32[audioPtrs + (0 << 2) >> 2] = audioData;
+                module.HEAPU32[audioPtrs >> 2] = audioData;
+
+                // memory growth detaches views, so check before every use
+                let view = null;
+                const heapView = () => {
+                    if (view === null || view.buffer !== module.HEAPF32.buffer)
+                        view = new Float32Array(module.HEAPF32.buffer, audioData, bufferSize);
+                    return view;
+                };
 
                 let enabled = true;
                 processor.onaudioprocess = function (e) {
@@ -260,16 +291,9 @@ const createWasmProcessor = (audioContext, stream) => {
                         return;
                     }
 
-                    let buffer = e.inputBuffer.getChannelData(0);
-
-                    for (let i = 0; i < bufferSize; ++i)
-                        module.HEAPF32[audioData + (i << 2) >> 2] = buffer[i];
-
+                    heapView().set(e.inputBuffer.getChannelData(0));
                     module._mapi_process(handle, audioPtrs, audioPtrs, bufferSize);
-
-                    buffer = e.outputBuffer.getChannelData(0);
-                    for (let i = 0; i < bufferSize; ++i)
-                        buffer[i] = module.HEAPF32[audioData + (i << 2) >> 2];
+                    e.outputBuffer.copyToChannel(heapView(), 0);
                 };
 
                 // use same API as worklet for pushing changes
@@ -356,72 +380,71 @@ const createWasmProcessorStream = (stream) => {
     });
 };
 
-// load processor files, trigger Promise resolve when all done
-const loadWasmProcessorFiles = () => {
-    return new Promise((resolve, reject) => {
-        // early checks
-        if (typeof(AudioContext) === 'undefined') {
-            reject('AudioContext unsupported');
-            return;
-        }
-        if (typeof(WebAssembly) === 'undefined') {
-            reject('WebAssembly unsupported');
-            return;
-        }
-        if (! WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,2,8,1,1,97,1,98,3,127,1,6,6,1,127,1,65,0,11,7,5,1,1,97,3,1]))) {
-            reject('Importable/Exportable mutable globals unsupported');
-            return;
-        }
+// wasm SIMD probe, (func (result v128) i32.const 0 i8x16.splat i8x16.popcnt),
+// as used by the wasm-feature-detect library
+const wasmSimdSupported = () => {
+    try {
+        return WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,96,0,1,123,3,2,1,0,10,10,1,8,0,65,0,253,15,253,98,11]));
+    } catch (err) {
+        return false;
+    }
+};
 
-        console.log("---------------------------------- loadWasmProcessor start");
-        const checkResolved = () => {
-            if (loadedFiles.wasmBlob && loadedFiles.wasmJS && loadedFiles.worklet) {
-                resolve(true);
-                return true;
-            }
-            if (loadedFiles.error) {
-                reject(loadedFiles.error);
-                return true;
-            }
-            return false;
-        };
-        const catchHandler = (error) => {
-            // only reject Promise once
-            if (loadedFiles.error) {
-                loadedFiles.error = error;
-                reject(loadedFiles.error);
-            }
-        };
+// fetch that rejects on HTTP errors, instead of handing an error page on
+const fetchOk = (url) => fetch(url).then(resp => {
+    if (! resp.ok)
+        throw new Error(url + ': HTTP ' + resp.status);
+    return resp;
+});
 
-        // try again in case of previous error
-        loadedFiles.error = null;
+const fetchBytes = (url) => fetchOk(url).then(resp => resp.arrayBuffer());
 
-        // return early if already loaded before
-        if (checkResolved()) {
-            console.log("---------------------------------- loadWasmProcessor end early");
-            return;
-        }
+// Compile while the file downloads. compileStreaming needs the server to send
+// Content-Type: application/wasm; compile from the bytes when it does not.
+const compileWasm = (url) => {
+    if (typeof WebAssembly.compileStreaming !== 'function')
+        return fetchBytes(url).then(bytes => WebAssembly.compile(bytes));
 
-        // load wasm files and worklet
-        fetch('BBBA-mapi.wasm').then(function(resp) {
-            resp.arrayBuffer().then(function(bytes) {
-                loadedFiles.wasmBlob = bytes;
-                checkResolved();
-            }).catch(catchHandler);
-        }).catch(catchHandler);
-        fetch('BBBA-mapi.js').then(function(resp) {
-            resp.text().then(function(text) {
-                loadedFiles.wasmJS = text;
-                checkResolved();
-            }).catch(catchHandler);
-        }).catch(catchHandler);
-        fetch('mapi-proc.js').then(function(resp) {
-            resp.text().then(function(text) {
-                loadedFiles.worklet = text;
-                checkResolved();
-            }).catch(catchHandler);
-        }).catch(catchHandler);
-
-        console.log("---------------------------------- loadWasmProcessor end");
+    return WebAssembly.compileStreaming(fetchOk(url)).catch(err => {
+        console.warn('compileStreaming failed for ' + url + ' (served as application/wasm?), compiling from bytes', err);
+        return fetchBytes(url).then(bytes => WebAssembly.compile(bytes));
     });
+};
+
+// load processor files, trigger Promise resolve when all done
+let loadPromise = null;
+
+const loadWasmProcessorFiles = () => {
+    // early checks
+    if (typeof(AudioContext) === 'undefined')
+        return Promise.reject('AudioContext unsupported');
+    if (typeof(WebAssembly) === 'undefined')
+        return Promise.reject('WebAssembly unsupported');
+    if (! WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,2,8,1,1,97,1,98,3,127,1,6,6,1,127,1,65,0,11,7,5,1,1,97,3,1])))
+        return Promise.reject('Importable/Exportable mutable globals unsupported');
+
+    // already loaded, or loading
+    if (loadPromise)
+        return loadPromise;
+
+    // the SIMD-free build is for browsers without wasm SIMD, e.g. Safari < 16.4
+    const name = wasmSimdSupported() ? 'BBBA-mapi' : 'BBBA-nosimd-mapi';
+    console.log("loadWasmProcessorFiles: using " + name);
+
+    loadPromise = Promise.all([
+        compileWasm(name + '.wasm'),
+        fetchOk(name + '.js').then(resp => resp.text()),
+        fetchOk('mapi-proc.js').then(resp => resp.text()),
+    ]).then(([wasmModule, wasmJS, worklet]) => {
+        loadedFiles.wasmURL = name + '.wasm';
+        loadedFiles.wasmModule = wasmModule;
+        loadedFiles.wasmJS = wasmJS;
+        loadedFiles.worklet = worklet;
+        return true;
+    });
+
+    // try again on the next call after a failure
+    loadPromise.catch(() => { loadPromise = null; });
+
+    return loadPromise;
 };

@@ -22,9 +22,10 @@ static void setParameter(PluginExporter& plugin, const char* symbol, float value
     std::exit(1);
 }
 
-static Audio render(const Audio& input, bool isolation, uint32_t block)
+static Audio render(const Audio& input, bool isolation, uint32_t block, double rate)
 {
     PluginExporter plugin(nullptr, nullptr, nullptr, nullptr);
+    plugin.setSampleRate(rate, true);
     for (bool in : {false, true})
         for (uint32_t c = 0; c < 2; ++c)
             if (plugin.getAudioPort(in, c).groupId != kPortGroupStereo)
@@ -54,6 +55,8 @@ int main()
     const uint32_t length = 24000;
     Audio input{std::vector<float>(length), std::vector<float>(length)};
     bool ok = true;
+    // 44.1 kHz runs both channels through the resamplers as well.
+    for (double rate : {48000., 44100.})
     for (bool isolation : {false, true})
     {
         // Exact proportionality must survive every shared time-varying gain,
@@ -67,7 +70,7 @@ int main()
                     (std::sin(1200.f*t) + 0.3f*std::sin(4100.f*t) + 0.1f*std::sin(27000.f*t));
                 input[1][i] = ratio * input[0][i];
             }
-            const Audio output = render(input, isolation, 137);
+            const Audio output = render(input, isolation, 137, rate);
             double energy = 0, error = 0;
             for (uint32_t i = 0; i < length; ++i)
             {
@@ -78,17 +81,17 @@ int main()
             }
             const bool linked = energy > 1e-8 && error < energy * 1e-10;
             ok &= linked;
-            std::printf("%s stereo ratio=%g isolation=%d energy=%g relativeError=%g\n",
-                        linked ? "PASS" : "FAIL", ratio, isolation, energy, error / std::max(energy, 1e-30));
+            std::printf("%s stereo rate=%.0f ratio=%g isolation=%d energy=%g relativeError=%g\n",
+                        linked ? "PASS" : "FAIL", rate, ratio, isolation, energy, error / std::max(energy, 1e-30));
         }
 
         // Unrelated L/R signals must be symmetric under swapping channels,
         // independent of the host's block size.
         for (uint32_t i = 0; i < length; ++i)
             input[1][i] = 0.1f * std::sin(i * 0.131f);
-        const Audio normal = render(input, isolation, 64);
+        const Audio normal = render(input, isolation, 64, rate);
         std::swap(input[0], input[1]);
-        const Audio swapped = render(input, isolation, 512);
+        const Audio swapped = render(input, isolation, 512, rate);
         double error = 0, energy = 0;
         for (uint32_t i = 0; i < length; ++i)
             for (uint32_t c = 0; c < 2; ++c)
@@ -99,8 +102,8 @@ int main()
             }
         const bool symmetric = energy > 1e-8 && error < energy * 1e-10;
         ok &= symmetric;
-        std::printf("%s channel swap/block size isolation=%d relativeError=%g\n",
-                    symmetric ? "PASS" : "FAIL", isolation, error / std::max(energy, 1e-30));
+        std::printf("%s channel swap/block size rate=%.0f isolation=%d relativeError=%g\n",
+                    symmetric ? "PASS" : "FAIL", rate, isolation, error / std::max(energy, 1e-30));
     }
     return ok ? 0 : 1;
 }

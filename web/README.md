@@ -26,6 +26,14 @@ env CC=emcc CXX=em++ make NOOPT=true mapi
 
 The `NOOPT=true` disables optimizations, so that the wasm files can be loaded on browsers that do not support SIMD (such as old WebKit versions).
 
+`build-for-wasm.sh` builds both variants and puts them side by side in `bin/`. The page checks for wasm SIMD support and loads `BBBA-mapi.*` or `BBBA-nosimd-mapi.*` accordingly, so deploy both.
+
+When serving the files:
+
+- Send `.wasm` as `Content-Type: application/wasm`. The page then compiles while downloading; with any other type it still works, but compiles only after the download.
+- A Content-Security-Policy needs `'wasm-unsafe-eval'` in `script-src` (for WebAssembly) and `blob:` (the worklet is added from a blob URL). `'unsafe-eval'` is not needed.
+- The wasm is about 3.7 MB, almost all of it RNNoise model weights, which barely compress (gzip/brotli save about 23%). Long-lived caching is what helps.
+
 For trying it locally simply run after building:
 
 ```

@@ -404,7 +404,7 @@ window.addEventListener('DOMContentLoaded', function() {
                     <div><small id="audio-input-hint">Device names appear once input has been enabled.</small></div>
                     <div>
                         <input autocomplete="off" type="checkbox" id="force-48k" value="force-48k" checked></input>
-                        <label for="force-48k">Force 48 kHz AudioContext (needed by the denoiser; off = device rate, no resampling)</label>
+                        <label for="force-48k">Force 48 kHz AudioContext (off = device rate; the processor then resamples to 48 kHz internally)</label>
                     </div>
                     <div><small id="audio-config">&nbsp;</small></div>
                     <div>

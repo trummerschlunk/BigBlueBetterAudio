@@ -22,6 +22,11 @@
 #endif
 #include "../src/denoise.h"
 
+// speexdsp's resampler, built standalone (see Makefile)
+#define OUTSIDE_SPEEX
+#define RANDOM_PREFIX bbba
+#include "speex_resampler.h"
+
 // checks to ensure things are still as we expect them to be from faust dsp side
 #ifdef SIMPLIFIED_MAPI_BUILD
 static_assert(DISTRHO_PLUGIN_NUM_INPUTS == 1, "has 1 audio input");
@@ -41,7 +46,28 @@ class BBBAudioPlugin : public FaustGeneratedPlugin
     static constexpr const uint32_t denoiseFrameSize = FRAME_SIZE;
     static constexpr const uint32_t denoiseFrameSizeF = denoiseFrameSize * sizeof(float);
 
+    // RNNoise only works at 48 kHz, and the Faust DSP was tuned there, so both
+    // always run at this rate. Other host rates are resampled into and out of it.
+    static constexpr const uint32_t kProcessingRate = 48000;
+    static constexpr const int kResamplerQuality = SPEEX_RESAMPLER_QUALITY_DEFAULT;
+
+    // host frames handled per step of run(), which bounds every buffer size
+    static constexpr const uint32_t kMaxChunk = 512;
+
+    // in processing-rate frames
     uint32_t limiterLatency = 0;
+
+    // both null when the host runs at kProcessingRate
+    SpeexResamplerState* resamplerIn = nullptr;   // host rate -> 48 kHz
+    SpeexResamplerState* resamplerOut = nullptr;  // 48 kHz -> host rate
+
+    // in host frames: one denoise frame at host rate, rounded up, and the most
+    // resamplerOut can return for one denoise frame
+    uint32_t outputPrefill = denoiseFrameSize;
+    uint32_t hostFrameSize = denoiseFrameSize;
+
+    // in host frames, as reported to the host
+    uint32_t totalLatency = 0;
 
     // denoise handle, keep it const so we never modify it
     DenoiseState* const denoise = rnnoise_create(nullptr);
@@ -49,14 +75,14 @@ class BBBAudioPlugin : public FaustGeneratedPlugin
     DenoiseState* const denoise2 = rnnoise_create(nullptr);
    #endif
 
-    // buffers for latent processing
+    // buffers for latent processing, at 48 kHz except where noted
     float* bufferIn;
     float* bufferOut;
     // TODO use pointer swap instead of always copying
     float* bufferPrevIn;
     float* bufferOldPrevIn;
-    HeapRingBuffer ringBufferDry;
-    HeapRingBuffer ringBufferOut;
+    float* bufferHostOut;           // host rate, one resampled denoise frame
+    HeapRingBuffer ringBufferOut;   // host rate
     uint32_t bufferInPos;
    #ifndef SIMPLIFIED_MAPI_BUILD
     // stereo variant
@@ -64,12 +90,15 @@ class BBBAudioPlugin : public FaustGeneratedPlugin
     float* bufferOut2;
     float* bufferPrevIn2;
     float* bufferOldPrevIn2;
-    HeapRingBuffer ringBufferDry2;
+    float* bufferHostOut2;
     HeapRingBuffer ringBufferOut2;
-   #endif
 
-    // whether we received enough latent audio frames
-    bool processing;
+    // global bypass: host-rate input delayed by totalLatency
+    float* bufferDry;
+    float* bufferDry2;
+    HeapRingBuffer ringBufferDry;
+    HeapRingBuffer ringBufferDry2;
+   #endif
 
     // smooth mute/unmute
     static constexpr const float kMuteAttack = 0.005f;
@@ -182,6 +211,7 @@ public:
        #ifndef SIMPLIFIED_MAPI_BUILD
         rnnoise_destroy(denoise2);
        #endif
+        destroyResamplers();
     }
 
 protected:
@@ -401,7 +431,7 @@ protected:
             denoiserDryValue.setTargetValue(extraParameters[kExtraParamEnableVoiceIsolation] > 0.5f ? 1.f - value * 0.01f : 1.f);
             break;
         case kExtraParamGracePeriod:
-            gracePeriodInFrames = d_roundToUnsignedInt(value * getSampleRate() / 1000.0);
+            gracePeriodInFrames = d_roundToUnsignedInt(value * kProcessingRate / 1000.0);
             break;
        #endif
         }
@@ -415,19 +445,27 @@ protected:
     */
     void activate() override
     {
-        const uint32_t ringBufferSize = denoiseFrameSizeF * 2;
-        ringBufferDry.createBuffer(ringBufferSize + limiterLatency * sizeof(float));
-        ringBufferOut.createBuffer(ringBufferSize);
+        // Output holds the prefill plus at most one chunk and one resampled
+        // frame; the dry delay holds the latency plus one chunk. Both are
+        // rounded up to a power of two, and get a margin on top.
+        const uint32_t ringBufferOutSize = (outputPrefill + kMaxChunk + hostFrameSize * 2) * sizeof(float);
+        ringBufferOut.createBuffer(ringBufferOutSize);
 
         bufferIn = new float[denoiseFrameSize];
         bufferOut = new float[denoiseFrameSize];
         bufferPrevIn = new float[denoiseFrameSize];
         bufferOldPrevIn = new float[denoiseFrameSize];
+        bufferHostOut = new float[hostFrameSize];
         bufferInPos = 0;
-        processing = false;
 
         std::memset(bufferPrevIn, 0, denoiseFrameSizeF);
         std::memset(bufferOldPrevIn, 0, denoiseFrameSizeF);
+
+        if (resamplerIn != nullptr)
+        {
+            speex_resampler_reset_mem(resamplerIn);
+            speex_resampler_reset_mem(resamplerOut);
+        }
 
         muteValue.setTimeConstant(kMuteRelease);
         muteValue.setTargetValue(0.f);
@@ -436,12 +474,18 @@ protected:
         denoiserDryValue.clearToTargetValue();
 
        #ifndef SIMPLIFIED_MAPI_BUILD
-        ringBufferDry2.createBuffer(ringBufferSize + limiterLatency * sizeof(float));
-        ringBufferOut2.createBuffer(ringBufferSize);
+        const uint32_t ringBufferDrySize = (totalLatency + kMaxChunk * 2) * sizeof(float);
+        ringBufferDry.createBuffer(ringBufferDrySize);
+        ringBufferDry2.createBuffer(ringBufferDrySize);
+        bufferDry = new float[kMaxChunk];
+        bufferDry2 = new float[kMaxChunk];
+
+        ringBufferOut2.createBuffer(ringBufferOutSize);
         bufferIn2 = new float[denoiseFrameSize];
         bufferOut2 = new float[denoiseFrameSize];
         bufferPrevIn2 = new float[denoiseFrameSize];
         bufferOldPrevIn2 = new float[denoiseFrameSize];
+        bufferHostOut2 = new float[hostFrameSize];
 
         std::memset(bufferPrevIn2, 0, denoiseFrameSizeF);
         std::memset(bufferOldPrevIn2, 0, denoiseFrameSizeF);
@@ -456,20 +500,29 @@ protected:
         stats.reset();
        #endif
 
-        // The global bypass skips Faust, so delay its dry signal by the
-        // limiter's lookahead too. RNNoise's two-frame dry alignment is
-        // already supplied by bufferOldPrevIn.
+        // Prefill the output so that reading a chunk straight after feeding it
+        // never underruns: at most one denoise frame is still incomplete, and
+        // speex returns every output sample as soon as its input is available.
+        // The global bypass skips everything, so its dry path is a plain delay
+        // of the full latency.
         std::memset(bufferOut, 0, denoiseFrameSizeF);
-        for (uint32_t remaining = limiterLatency; remaining != 0;)
+        writeSilence(ringBufferOut, outputPrefill);
+       #ifndef SIMPLIFIED_MAPI_BUILD
+        writeSilence(ringBufferOut2, outputPrefill);
+        writeSilence(ringBufferDry, totalLatency);
+        writeSilence(ringBufferDry2, totalLatency);
+       #endif
+    }
+
+    // uses bufferOut as its source of zeros
+    void writeSilence(HeapRingBuffer& ringBuffer, uint32_t frames)
+    {
+        while (frames != 0)
         {
-            const uint32_t count = std::min(remaining, denoiseFrameSize);
-            ringBufferDry.writeCustomData(bufferOut, count * sizeof(float));
-            ringBufferDry.commitWrite();
-           #ifndef SIMPLIFIED_MAPI_BUILD
-            ringBufferDry2.writeCustomData(bufferOut, count * sizeof(float));
-            ringBufferDry2.commitWrite();
-           #endif
-            remaining -= count;
+            const uint32_t count = std::min(frames, denoiseFrameSize);
+            ringBuffer.writeCustomData(bufferOut, count * sizeof(float));
+            ringBuffer.commitWrite();
+            frames -= count;
         }
     }
 
@@ -482,8 +535,8 @@ protected:
         delete[] bufferOut;
         delete[] bufferPrevIn;
         delete[] bufferOldPrevIn;
+        delete[] bufferHostOut;
 
-        ringBufferDry.deleteBuffer();
         ringBufferOut.deleteBuffer();
 
        #ifndef SIMPLIFIED_MAPI_BUILD
@@ -491,9 +544,13 @@ protected:
         delete[] bufferOut2;
         delete[] bufferPrevIn2;
         delete[] bufferOldPrevIn2;
+        delete[] bufferHostOut2;
+        delete[] bufferDry;
+        delete[] bufferDry2;
 
-        ringBufferDry2.deleteBuffer();
         ringBufferOut2.deleteBuffer();
+        ringBufferDry.deleteBuffer();
+        ringBufferDry2.deleteBuffer();
        #endif
     }
 
@@ -543,166 +600,227 @@ protected:
         const float threshold = extraParameters[kExtraParamThreshold] * 0.01f;
        #endif
 
-        float dry, wet;
-
-        // process audio a few frames at a time, so it always fits nicely into denoise blocks
+        // process audio a chunk at a time, which bounds the buffer sizes
         for (uint32_t offset = 0; offset != frames;)
         {
-            const uint32_t framesCycle = std::min(denoiseFrameSize - bufferInPos, frames - offset);
-            const uint32_t framesCycleF = framesCycle * sizeof(float);
+            const uint32_t chunk = std::min(kMaxChunk, frames - offset);
+            const uint32_t chunkF = chunk * sizeof(float);
 
-            // copy input data into buffer
-            std::memcpy(bufferIn + bufferInPos, inputs[0] + offset, framesCycleF);
            #ifndef SIMPLIFIED_MAPI_BUILD
-            std::memcpy(bufferIn2 + bufferInPos, inputs[1] + offset, framesCycleF);
+            // global bypass dry path, at host rate
+            ringBufferDry.writeCustomData(inputs[0] + offset, chunkF);
+            ringBufferDry.commitWrite();
+            ringBufferDry2.writeCustomData(inputs[1] + offset, chunkF);
+            ringBufferDry2.commitWrite();
+
+            feed(inputs[0] + offset, inputs[1] + offset, chunk, threshold);
+           #else
+            feed(inputs[0] + offset, nullptr, chunk, threshold);
            #endif
 
-            // run denoise once input buffer is full
-            if ((bufferInPos += framesCycle) == denoiseFrameSize)
+            // the prefill guarantees a full chunk is ready
+            ringBufferOut.readCustomData(outputs[0] + offset, chunkF);
+
+           #ifndef SIMPLIFIED_MAPI_BUILD
+            ringBufferOut2.readCustomData(outputs[1] + offset, chunkF);
+
+            ringBufferDry.readCustomData(bufferDry, chunkF);
+            ringBufferDry2.readCustomData(bufferDry2, chunkF);
+
+            for (uint32_t i = 0; i < chunk; ++i)
             {
-                bufferInPos = 0;
+                const float dry = globalDryValue.next();
+                const float wet = 1.f - dry;
+                outputs[0][i + offset] = outputs[0][i + offset] * wet + bufferDry[i] * dry;
+                outputs[1][i + offset] = outputs[1][i + offset] * wet + bufferDry2[i] * dry;
+            }
+           #endif
 
-                // store old dry signal so we can do smooth bypass later
-                ringBufferDry.writeCustomData(bufferOldPrevIn, denoiseFrameSizeF);
-                ringBufferDry.commitWrite();
+            offset += chunk;
+        }
+    }
 
-                // run denoise
-               #ifdef SIMPLIFIED_MAPI_BUILD
-                float vad = rnnoise_process_frame(denoise, bufferOut, bufferIn);
-               #else
-                float vad = bbba_rnnoise_process_stereo(denoise, denoise2,
-                    bufferOut, bufferOut2, bufferIn, bufferIn2);
-               #endif
+   /**
+      Bring host-rate input into the 48 kHz denoise frames, processing each
+      frame as it fills. in2 is unused in the mono build.
+    */
+    void feed(const float* const in, const float* const in2, const uint32_t frames, const float threshold)
+    {
+        for (uint32_t done = 0; done != frames;)
+        {
+            uint32_t consumed, produced;
 
+            if (resamplerIn == nullptr)
+            {
+                consumed = produced = std::min(denoiseFrameSize - bufferInPos, frames - done);
+                std::memcpy(bufferIn + bufferInPos, in + done, produced * sizeof(float));
                #ifndef SIMPLIFIED_MAPI_BUILD
-                // stereo
-                ringBufferDry2.writeCustomData(bufferOldPrevIn2, denoiseFrameSizeF);
-                ringBufferDry2.commitWrite();
-
-               #endif
-
-                // unmute according to threshold
-                if (vad >= threshold)
-                {
-                    muteValue.setTimeConstant(kMuteAttack);
-                    muteValue.setTargetValue(1.f);
-                    numFramesUntilGracePeriodOver = gracePeriodInFrames;
-                }
-                else if (gracePeriodInFrames == 0)
-                {
-                    muteValue.setTimeConstant(kMuteRelease);
-                    muteValue.setTargetValue(0.f);
-                }
-
-                // apply mute as needed
-                for (uint32_t i = 0; i < denoiseFrameSize; ++i)
-                {
-                    if (numFramesUntilGracePeriodOver != 0 && --numFramesUntilGracePeriodOver == 0)
-                    {
-                        muteValue.setTimeConstant(kMuteRelease);
-                        muteValue.setTargetValue(0.f);
-                    }
-
-                    const float muteNextValue = muteValue.next();
-                    bufferOut[i] *= muteNextValue;
-                   #ifndef SIMPLIFIED_MAPI_BUILD
-                    bufferOut2[i] *= muteNextValue;
-                   #endif
-                }
-
-               #ifndef SIMPLIFIED_MAPI_BUILD
-                // stats are a bit expensive, so they are optional
-                if (stats.enabled)
-                {
-                    stats.store(vad);
-                    extraParameters[kExtraParamCurrentVAD] = vad * 100.f;
-                    extraParameters[kExtraParamAverageVAD] = stats.avg * 100.f;
-                    extraParameters[kExtraParamMinimumVAD] = stats.min * 100.f;
-                    extraParameters[kExtraParamMaximumVAD] = stats.max * 100.f;
-                }
-               #endif
-
-                // denoiser intensity
-                for (uint32_t i = 0; i < denoiseFrameSize; ++i)
-                {
-                    dry = denoiserDryValue.next();
-                    wet = 1.f - dry;
-                    bufferOut[i] = bufferOut[i] * wet + bufferOldPrevIn[i] * dry;
-                   #ifndef SIMPLIFIED_MAPI_BUILD
-                    bufferOut2[i] = bufferOut2[i] * wet + bufferOldPrevIn2[i] * dry;
-                   #endif
-                }
-
-                // keep hold of current dry signal for next cycle
-                std::memcpy(bufferOldPrevIn, bufferPrevIn, denoiseFrameSizeF);
-                std::memcpy(bufferPrevIn, bufferIn, denoiseFrameSizeF);
-               #ifndef SIMPLIFIED_MAPI_BUILD
-                std::memcpy(bufferOldPrevIn2, bufferPrevIn2, denoiseFrameSizeF);
-                std::memcpy(bufferPrevIn2, bufferIn2, denoiseFrameSizeF);
-               #endif
-
-                // process denoise output on faust side, reuse input buffers as not allocate memory here
-                float* ins[2];
-                float* outs[2];
-                ins[0] = bufferOut;
-                outs[0] = bufferIn;
-               #ifndef SIMPLIFIED_MAPI_BUILD
-                ins[1] = bufferOut2;
-                outs[1] = bufferIn2;
-               #endif
-
-                FaustGeneratedPlugin::setParameterValue(kParameter_vad_ext, vad);
-
-                dsp->compute(denoiseFrameSize, ins, outs);
-
-                // write output into ringbuffer
-                ringBufferOut.writeCustomData(outs[0], denoiseFrameSizeF);
-                ringBufferOut.commitWrite();
-               #ifndef SIMPLIFIED_MAPI_BUILD
-                ringBufferOut2.writeCustomData(outs[1], denoiseFrameSizeF);
-                ringBufferOut2.commitWrite();
+                std::memcpy(bufferIn2 + bufferInPos, in2 + done, produced * sizeof(float));
                #endif
             }
-
-            // we have enough audio frames in the ring buffer, can give back audio to host
-            if (processing)
-            {
-                // copy processed buffer directly into output
-                ringBufferOut.readCustomData(outputs[0] + offset, framesCycleF);
-               #ifndef SIMPLIFIED_MAPI_BUILD
-                ringBufferOut2.readCustomData(outputs[1] + offset, framesCycleF);
-               #endif
-
-                // retrieve dry buffer (bufferIn is being used elsewhere, so use bufferOut instead)
-                ringBufferDry.readCustomData(bufferOut, framesCycleF);
-               #ifndef SIMPLIFIED_MAPI_BUILD
-                ringBufferDry2.readCustomData(bufferOut2, framesCycleF);
-
-                for (uint32_t i = 0; i < framesCycle; ++i)
-                {
-                    dry = globalDryValue.next();
-                    wet = 1.f - dry;
-                    outputs[0][i + offset] = outputs[0][i + offset] * wet + bufferOut[i] * dry;
-                   #ifndef SIMPLIFIED_MAPI_BUILD
-                    outputs[1][i + offset] = outputs[1][i + offset] * wet + bufferOut2[i] * dry;
-                   #endif
-                }
-               #endif
-            }
-            // capture more audio frames until it fits 1 denoise block
             else
             {
-                // mute output while still capturing audio frames
-                std::memset(outputs[0] + offset, 0, framesCycleF);
+                spx_uint32_t inLen = frames - done;
+                spx_uint32_t outLen = denoiseFrameSize - bufferInPos;
+                speex_resampler_process_float(resamplerIn, 0, in + done, &inLen, bufferIn + bufferInPos, &outLen);
                #ifndef SIMPLIFIED_MAPI_BUILD
-                std::memset(outputs[1] + offset, 0, framesCycleF);
+                // both channels share every rate parameter, so they advance identically
+                spx_uint32_t inLen2 = frames - done;
+                spx_uint32_t outLen2 = denoiseFrameSize - bufferInPos;
+                speex_resampler_process_float(resamplerIn, 1, in2 + done, &inLen2, bufferIn2 + bufferInPos, &outLen2);
+                DISTRHO_SAFE_ASSERT(inLen2 == inLen && outLen2 == outLen);
                #endif
+                consumed = inLen;
+                produced = outLen;
 
-                if (ringBufferOut.getReadableDataSize() >= denoiseFrameSizeF)
-                    processing = true;
+                // cannot happen with frame space left and input pending; guards the loop
+                DISTRHO_SAFE_ASSERT_BREAK(consumed != 0 || produced != 0);
             }
 
-            offset += framesCycle;
+            done += consumed;
+
+            if ((bufferInPos += produced) == denoiseFrameSize)
+            {
+                bufferInPos = 0;
+                processFrame(threshold);
+            }
+        }
+    }
+
+   /**
+      Denoise and run Faust on one full 48 kHz frame in bufferIn, then queue
+      the result at host rate in ringBufferOut.
+    */
+    void processFrame(const float threshold)
+    {
+        float dry, wet;
+
+        // run denoise
+       #ifdef SIMPLIFIED_MAPI_BUILD
+        float vad = rnnoise_process_frame(denoise, bufferOut, bufferIn);
+       #else
+        float vad = bbba_rnnoise_process_stereo(denoise, denoise2,
+            bufferOut, bufferOut2, bufferIn, bufferIn2);
+       #endif
+
+        // unmute according to threshold
+        if (vad >= threshold)
+        {
+            muteValue.setTimeConstant(kMuteAttack);
+            muteValue.setTargetValue(1.f);
+            numFramesUntilGracePeriodOver = gracePeriodInFrames;
+        }
+        else if (gracePeriodInFrames == 0)
+        {
+            muteValue.setTimeConstant(kMuteRelease);
+            muteValue.setTargetValue(0.f);
+        }
+
+        // apply mute as needed
+        for (uint32_t i = 0; i < denoiseFrameSize; ++i)
+        {
+            if (numFramesUntilGracePeriodOver != 0 && --numFramesUntilGracePeriodOver == 0)
+            {
+                muteValue.setTimeConstant(kMuteRelease);
+                muteValue.setTargetValue(0.f);
+            }
+
+            const float muteNextValue = muteValue.next();
+            bufferOut[i] *= muteNextValue;
+           #ifndef SIMPLIFIED_MAPI_BUILD
+            bufferOut2[i] *= muteNextValue;
+           #endif
+        }
+
+       #ifndef SIMPLIFIED_MAPI_BUILD
+        // stats are a bit expensive, so they are optional
+        if (stats.enabled)
+        {
+            stats.store(vad);
+            extraParameters[kExtraParamCurrentVAD] = vad * 100.f;
+            extraParameters[kExtraParamAverageVAD] = stats.avg * 100.f;
+            extraParameters[kExtraParamMinimumVAD] = stats.min * 100.f;
+            extraParameters[kExtraParamMaximumVAD] = stats.max * 100.f;
+        }
+       #endif
+
+        // denoiser intensity
+        for (uint32_t i = 0; i < denoiseFrameSize; ++i)
+        {
+            dry = denoiserDryValue.next();
+            wet = 1.f - dry;
+            bufferOut[i] = bufferOut[i] * wet + bufferOldPrevIn[i] * dry;
+           #ifndef SIMPLIFIED_MAPI_BUILD
+            bufferOut2[i] = bufferOut2[i] * wet + bufferOldPrevIn2[i] * dry;
+           #endif
+        }
+
+        // keep hold of current dry signal for next cycle
+        std::memcpy(bufferOldPrevIn, bufferPrevIn, denoiseFrameSizeF);
+        std::memcpy(bufferPrevIn, bufferIn, denoiseFrameSizeF);
+       #ifndef SIMPLIFIED_MAPI_BUILD
+        std::memcpy(bufferOldPrevIn2, bufferPrevIn2, denoiseFrameSizeF);
+        std::memcpy(bufferPrevIn2, bufferIn2, denoiseFrameSizeF);
+       #endif
+
+        // process denoise output on faust side, reuse input buffers as not allocate memory here
+        float* ins[2];
+        float* outs[2];
+        ins[0] = bufferOut;
+        outs[0] = bufferIn;
+       #ifndef SIMPLIFIED_MAPI_BUILD
+        ins[1] = bufferOut2;
+        outs[1] = bufferIn2;
+       #endif
+
+        FaustGeneratedPlugin::setParameterValue(kParameter_vad_ext, vad);
+
+        dsp->compute(denoiseFrameSize, ins, outs);
+
+        // write output into ringbuffer, at host rate
+        writeOutput(ringBufferOut, 0, outs[0], bufferHostOut);
+       #ifndef SIMPLIFIED_MAPI_BUILD
+        writeOutput(ringBufferOut2, 1, outs[1], bufferHostOut2);
+       #endif
+    }
+
+    void writeOutput(HeapRingBuffer& ringBuffer, const uint32_t channel, const float* const frame, float* const hostOut)
+    {
+        if (resamplerOut == nullptr)
+        {
+            ringBuffer.writeCustomData(frame, denoiseFrameSizeF);
+            ringBuffer.commitWrite();
+            return;
+        }
+
+        // hostOut is large enough for a whole frame, so this normally runs once
+        for (uint32_t done = 0; done != denoiseFrameSize;)
+        {
+            spx_uint32_t inLen = denoiseFrameSize - done;
+            spx_uint32_t outLen = hostFrameSize;
+            speex_resampler_process_float(resamplerOut, channel, frame + done, &inLen, hostOut, &outLen);
+            DISTRHO_SAFE_ASSERT_BREAK(inLen != 0 || outLen != 0);
+            done += inLen;
+
+            if (outLen != 0)
+            {
+                ringBuffer.writeCustomData(hostOut, outLen * sizeof(float));
+                ringBuffer.commitWrite();
+            }
+        }
+    }
+
+    void destroyResamplers()
+    {
+        if (resamplerIn != nullptr)
+        {
+            speex_resampler_destroy(resamplerIn);
+            resamplerIn = nullptr;
+        }
+        if (resamplerOut != nullptr)
+        {
+            speex_resampler_destroy(resamplerOut);
+            resamplerOut = nullptr;
         }
     }
 
@@ -712,7 +830,8 @@ protected:
     */
     void sampleRateChanged(const double sampleRate) override
     {
-        FaustGeneratedPlugin::sampleRateChanged(sampleRate);
+        // Faust always runs at the processing rate; see kProcessingRate
+        FaustGeneratedPlugin::sampleRateChanged(kProcessingRate);
 
        #ifdef SIMPLIFIED_MAPI_BUILD
         static constexpr const float gracePeriod = 500.f;
@@ -720,24 +839,62 @@ protected:
         const float gracePeriod = extraParameters[kExtraParamGracePeriod];
         globalDryValue.setSampleRate(sampleRate);
        #endif
-        denoiserDryValue.setSampleRate(sampleRate);
-        muteValue.setSampleRate(sampleRate);
+        denoiserDryValue.setSampleRate(kProcessingRate);
+        muteValue.setSampleRate(kProcessingRate);
 
         // update internal value that depends on sample rate
-        gracePeriodInFrames = d_roundToUnsignedInt(gracePeriod * sampleRate / 1000.0);
+        gracePeriodInFrames = d_roundToUnsignedInt(gracePeriod * kProcessingRate / 1000.0);
 
         // Match Latency_limiter in the corresponding Faust source, including
-        // Faust's sample-rate clamp and float-to-int truncation for @ delays.
+        // Faust's float-to-int truncation for @ delays.
        #ifdef SIMPLIFIED_MAPI_BUILD
         static constexpr float limiterLookahead = 0.002f; // dsp/bbba.dsp
        #else
         static constexpr float limiterLookahead = 0.01f; // dsp/bbba_gui.dsp
        #endif
-        const float faustSampleRate = std::min(192000.f, std::max(1.f, static_cast<float>(static_cast<int>(sampleRate))));
-        limiterLatency = static_cast<uint32_t>(limiterLookahead * faustSampleRate);
+        limiterLatency = static_cast<uint32_t>(limiterLookahead * static_cast<float>(kProcessingRate));
 
-        // One frame for block buffering, two inside RNNoise, then the limiter.
-        setLatency(denoiseFrameSize * 3 + limiterLatency);
+        destroyResamplers();
+
+        const uint32_t hostRate = std::max(1u, d_roundToUnsignedInt(sampleRate));
+        const double ratio = static_cast<double>(hostRate) / kProcessingRate;
+
+        // Two frames inside RNNoise, then the limiter - at the processing rate.
+        double latency = (denoiseFrameSize * 2 + limiterLatency) * ratio;
+
+        // One denoise frame of buffering, in host frames.
+        outputPrefill = static_cast<uint32_t>(std::ceil(denoiseFrameSize * ratio));
+        hostFrameSize = outputPrefill;
+        latency += outputPrefill;
+
+        if (hostRate != kProcessingRate)
+        {
+            int err = RESAMPLER_ERR_SUCCESS;
+            resamplerIn = speex_resampler_init(DISTRHO_PLUGIN_NUM_INPUTS, hostRate, kProcessingRate,
+                                               kResamplerQuality, &err);
+            DISTRHO_SAFE_ASSERT(err == RESAMPLER_ERR_SUCCESS);
+            resamplerOut = speex_resampler_init(DISTRHO_PLUGIN_NUM_OUTPUTS, kProcessingRate, hostRate,
+                                                kResamplerQuality, &err);
+            DISTRHO_SAFE_ASSERT(err == RESAMPLER_ERR_SUCCESS);
+
+            if (resamplerIn == nullptr || resamplerOut == nullptr)
+            {
+                // leave the plugin usable, just without resampling
+                destroyResamplers();
+            }
+            else
+            {
+                // speex delays by half its filter length, in its own input frames
+                latency += speex_resampler_get_input_latency(resamplerIn);
+                latency += speex_resampler_get_input_latency(resamplerOut) * ratio;
+
+                // resamplerOut may return one sample more than the exact ratio
+                hostFrameSize += 2;
+            }
+        }
+
+        totalLatency = static_cast<uint32_t>(latency + 0.5);
+        setLatency(totalLatency);
     }
 
     // ----------------------------------------------------------------------------------------------------------------
