@@ -257,18 +257,23 @@ with {
     Krow(7) = -0.00012, 0.00059, -0.00245, 0.01003, -0.04112, 0.16735, -0.60280, 1.23852;
 };
 
-// fi.svf.bell, transcribed so the gain arrives in dB and the tick divisor is
-// formed once as a reciprocal. Verified against fi.svf.bell below.
-bellv(f, q, gDb) = tick ~ (_,_) : !,!,si.dot(3, mix)
+// fi.svf.bell, transcribed so the gain arrives in dB. With k = 1/(q*a), scaling
+// the tick divisor 1 + g*(g + k) by a turns it into a*(1 + g*g) + g/q, and a
+// then cancels out of the mix term k*(a*a - 1)*v1 - one division per sample
+// instead of three. The min(ma.MAX) is a no-op that stops Faust's normaliser
+// pushing a and (a*a - 1)/q back into the quotient, which would turn the one
+// shared division into two. Matches the k/d form to float rounding (-105 dB
+// worst case, gain swept +-20 dB).
+bellv(f, q, gDb) = tick ~ (_,_) : !,!,_
 with {
     a   = db2lin(gDb*0.5);              // 10^(g/40)
     g   = tan(ma.PI*f/ma.SR);           // f is constant, so this is init-time
-    k   = 1.0/(q*a);
-    d   = 1.0/(1.0 + g*(g + k));
-    mix = 1.0, k*(a*a - 1.0), 0.0;
-    tick(ic1eq, ic2eq, v0) = 2.0*v1 - ic1eq, 2.0*v2 - ic2eq, v0, v1, v2
+    c1  = 1.0 + g*g;                    // init-time
+    c2  = g/q;                          // init-time
+    tick(ic1eq, ic2eq, v0) = 2.0*v1 - ic1eq, 2.0*v2 - ic2eq, v0 + (a*a - 1.0)/q*r
     with {
-        v1 = (ic1eq + g*(v0 - ic2eq))*d;
+        r  = (ic1eq + g*(v0 - ic2eq))/(a*c1 + c2) : min(ma.MAX);
+        v1 = a*r;
         v2 = ic2eq + g*v1;
     };
 };

@@ -220,6 +220,15 @@ FAUSTPP_RUN = \
 	-Dversion_minor=$(VERSION_MINOR) \
 	-Dversion_micro=$(VERSION_MICRO)
 
+# Flush denormals in the generated code itself. ScopedDenormalDisable sets
+# FTZ/DAZ on SSE2 and ARM only - it is a no-op under emscripten, and wasm has
+# no flush-to-zero mode - so in the browser, smoothers decaying on silent input
+# get stuck at the smallest subnormal and stay on the slow path. -ftz 1 zeroes
+# any recursive state whose magnitude falls below FLT_MIN. (-ftz 2, the bitmask
+# variant, emits &-x for negated states in the C++ backend, which does not
+# compile.)
+FAUSTPP_OPTS += -X-ftz -X1
+
 pregen: pregen-mono pregen-gui
 
 pregen-mono: faustpp
