@@ -42,3 +42,6 @@ env CC=emcc CXX=em++ make mapi ${MAKE_ARGS}
 # the page picks the SIMD-free build itself on browsers without wasm SIMD,
 # so ship it next to the SIMD one (bin-nosimd stays for existing users)
 cp bin-nosimd/BBBA-nosimd-mapi.js bin-nosimd/BBBA-nosimd-mapi.wasm bin/
+
+# assemble the npm package in npm/dist
+./npm/src/package.py

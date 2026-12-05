@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>la-call test</title>
+<style>
+    :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+    body { max-width: 640px; margin: 2rem auto; padding: 0 1rem; line-height: 1.4; }
+    h1 { font-size: 1.3rem; margin-bottom: .2rem; }
+    .muted { opacity: .65; font-size: .9rem; }
+    fieldset { border: 1px solid #8884; border-radius: 8px; margin: 1rem 0; padding: .6rem 1rem; }
+    legend { padding: 0 .3rem; font-weight: 600; }
+    button { font: inherit; padding: .45rem .9rem; border-radius: 6px; border: 1px solid #8888; cursor: pointer; }
+    button.on { background: #2a7; color: #fff; border-color: #2a7; }
+    button.warn { background: #c43; color: #fff; border-color: #c43; }
+    button:disabled { opacity: .4; cursor: default; }
+    .row { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; margin: .4rem 0; }
+    .param { display: grid; grid-template-columns: 9rem 1fr 5rem; gap: .6rem; align-items: center; margin: .3rem 0; }
+    .param output { text-align: right; font-variant-numeric: tabular-nums; }
+    .meter { display: grid; grid-template-columns: 4rem 1fr 4.5rem; gap: .6rem; align-items: center; margin: .3rem 0; }
+    .bar { height: 12px; background: #8883; border-radius: 6px; overflow: hidden; }
+    .bar > div { height: 100%; width: 0; background: #2a7; transition: width 60ms linear; }
+    .meter span { text-align: right; font-variant-numeric: tabular-nums; font-size: .9rem; }
+    #status { white-space: pre-wrap; font-family: ui-monospace, monospace; font-size: .8rem; }
+    .error { color: #c43; }
+</style>
+</head>
+<body>
+<h1>@libreaudio/la-call test</h1>
+<div class="muted">Package <span id="version">?</span>: live mic → processor → output</div>
+
+<fieldset>
+    <legend>1. Start</legend>
+    <div class="row">
+        <label>Microphone <select id="device"><option value="">default</option></select></label>
+    </div>
+    <div class="row muted">
+        Browser processing (off for a fair test):
+        <label><input type="checkbox" id="ec"> echo cancellation</label>
+        <label><input type="checkbox" id="ns"> noise suppression</label>
+        <label><input type="checkbox" id="agc"> auto gain</label>
+    </div>
+    <div class="row">
+        <button id="start">Start</button>
+        <button id="stop" disabled>Stop</button>
+    </div>
+</fieldset>
+
+<fieldset>
+    <legend>2. Listen</legend>
+    <div class="row">
+        <button id="listen" disabled>Listen (use headphones!)</button>
+        <button id="ab" disabled title="Space bar">Processing: ON</button>
+    </div>
+    <div class="meter"><label>Input</label><div class="bar"><div id="m-in"></div></div><span id="v-in">–</span></div>
+    <div class="meter"><label>Output</label><div class="bar"><div id="m-out"></div></div><span id="v-out">–</span></div>
+    <div class="row">
+        <button id="rec" disabled>Record 10 s</button>
+        <audio id="playback" controls hidden></audio>
+    </div>
+    <div class="muted">No headphones? Record a clip, toggle processing while talking, then play it back.</div>
+</fieldset>
+
+<fieldset>
+    <legend>3. Parameters</legend>
+    <div id="params" class="muted">available after start</div>
+    <div class="row"><button id="reset" disabled>Reset to defaults</button></div>
+</fieldset>
+
+<div id="status" class="muted"></div>
+
+<script type="module" src="./main.js"></script>
+</body>
+</html>

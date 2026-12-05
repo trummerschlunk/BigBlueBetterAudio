@@ -12,3 +12,6 @@
 .DS_Store
 compile_commands.json
 *~
+/npm/dist/
+/npm/LICENSE
+*.tgz

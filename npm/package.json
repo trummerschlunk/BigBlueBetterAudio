@@ -1,0 +1,36 @@
+{
+  "name": "@libreaudio/la-call",
+  "version": "0.2.0-rc.1",
+  "description": "Voice isolation and optimization AudioWorklet/WASM module for web conferencing",
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "sideEffects": false,
+  "files": [
+    "dist/"
+  ],
+  "keywords": [
+    "audio",
+    "voice",
+    "noise-suppression",
+    "rnnoise",
+    "audioworklet",
+    "wasm",
+    "webrtc"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/trummerschlunk/BigBlueBetterAudio.git"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
