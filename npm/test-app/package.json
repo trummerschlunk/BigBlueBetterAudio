@@ -5,9 +5,13 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "phone": "vite --mode phone",
+    "use:local": "node use-local.mjs",
+    "use:published": "npm install --no-audit --no-fund @libreaudio/la-call@next"
   },
   "devDependencies": {
+    "@vitejs/plugin-basic-ssl": "^1.2.0",
     "vite": "^5.4.0"
   },
   "dependencies": {

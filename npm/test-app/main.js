@@ -56,9 +56,14 @@ $('start').onclick = async () => {
         });
         listDevices(); // labels are only visible after permission
 
+        const bufferSize = Number($('path').value) || 0;
         const t1 = performance.now();
-        node = await createWasmProcessor(ctx, { intensity: 100 });
-        log(`processor created in ${Math.round(performance.now() - t1)} ms (${node.constructor.name})`);
+        node = await createWasmProcessor(ctx, bufferSize
+            ? { useScriptProcessor: true, scriptProcessorBufferSize: bufferSize }
+            : {});
+        const added = node instanceof AudioWorkletNode ? 128 : 2 * bufferSize;
+        log(`processor created in ${Math.round(performance.now() - t1)} ms: ${node.constructor.name}` +
+            `, adds ~${(added / ctx.sampleRate * 1000).toFixed(1)} ms of buffering on top of the DSP`);
 
         source = ctx.createMediaStreamSource(stream);
         inAn = ctx.createAnalyser(); inAn.fftSize = 2048;
@@ -75,7 +80,10 @@ $('start').onclick = async () => {
         const s = stream.getAudioTracks()[0].getSettings();
         log(`running: context ${ctx.sampleRate} Hz, mic ${s.sampleRate || '?'} Hz, ` +
             `base latency ${Math.round((ctx.baseLatency || 0) * 1000)} ms, ` +
-            `output latency ${Math.round((ctx.outputLatency || 0) * 1000)} ms\n` +
+            // Firefox freezes the page when outputLatency is read while the mic
+            // runs with noise suppression or auto gain, so skip it there
+            (/Firefox\//.test(navigator.userAgent) ? 'output latency n/a in Firefox\n'
+                : `output latency ${Math.round((ctx.outputLatency || 0) * 1000)} ms\n`) +
             `mic: ${stream.getAudioTracks()[0].label}  (ec=${s.echoCancellation} ns=${s.noiseSuppression} agc=${s.autoGainControl})`);
 
         buildParams();
@@ -103,6 +111,7 @@ const setRunning = (on) => {
     $('stop').disabled = !on;
     for (const id of ['listen', 'ab', 'rec', 'reset']) $(id).disabled = !on;
     $('device').disabled = on;
+    $('path').disabled = on;
     updateButtons();
 };
 
@@ -209,4 +218,50 @@ $('rec').onclick = () => {
         $('rec').textContent = `Recording… ${left}`;
         if (left <= 0 || !ctx) { clearInterval(timer); if (rec.state !== 'inactive') rec.stop(); }
     }, 1000);
+};
+
+// ---- device check ---------------------------------------------------------------------------------------------------
+
+$('device-info').textContent =
+    `${navigator.hardwareConcurrency || '?'} CPU threads` +
+    (navigator.deviceMemory ? `, ${navigator.deviceMemory} GB RAM` : '') +
+    ` · ${navigator.userAgent}`;
+
+$('bench').onclick = async () => {
+    $('bench').disabled = true;
+    $('bench-result').textContent = 'measuring…';
+    try {
+        const rate = 48000, seconds = 10;
+        const off = new OfflineAudioContext(1, rate * seconds, rate);
+
+        // speech-like test signal: buzzy 150 Hz voice at syllable rate, plus noise
+        const buffer = off.createBuffer(1, rate * seconds, rate);
+        const d = buffer.getChannelData(0);
+        for (let i = 0; i < d.length; i++) {
+            const t = i / rate;
+            let v = 0;
+            for (let h = 1; h < 12; h++) v += Math.sin(2 * Math.PI * 150 * h * t) / h;
+            d[i] = 0.15 * v * Math.max(0, Math.sin(2 * Math.PI * 4 * t)) + 0.01 * (Math.random() * 2 - 1);
+        }
+        const src = off.createBufferSource();
+        src.buffer = buffer;
+        const proc = await createWasmProcessor(off);
+        src.connect(proc).connect(off.destination);
+        src.start();
+
+        const t = performance.now();
+        await off.startRendering();
+        const ms = performance.now() - t;
+        const load = ms / (seconds * 1000) * 100;
+
+        const verdict = load < 20 ? 'plenty of headroom'
+                      : load < 40 ? 'ok, may glitch when the page is busy'
+                      : load < 70 ? 'tight, expect dropouts on a busy call page'
+                      : 'too slow for real time';
+        $('bench-result').textContent = `${load.toFixed(1)} % of a core (${Math.round(ms)} ms for ${seconds} s), ${verdict}`;
+        log(`DSP load ${load.toFixed(1)} % of a core`);
+    } catch (err) {
+        $('bench-result').textContent = 'failed: ' + (err && err.message || err);
+    }
+    $('bench').disabled = false;
 };

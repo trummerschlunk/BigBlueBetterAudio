@@ -59,9 +59,27 @@ about 3.7 MB, which barely compresses, so long-lived caching is what helps).
   ```
 - **Hosting the files yourself:** copy `node_modules/@libreaudio/la-call/dist/*.{wasm,js}`
   to a static folder and pass `createWasmProcessor(ctx, { assetBaseUrl: '/static/la-call/' })`.
-- **Server:** send `.wasm` as `Content-Type: application/wasm` so it compiles while downloading.
-- **Content-Security-Policy:** `script-src` needs `'wasm-unsafe-eval'`. On Android, where a
-  ScriptProcessorNode is used instead of a worklet, it also needs `'unsafe-eval'`.
+- **Server:** enable gzip or brotli for `.wasm` (saves about 0.9 MB); many servers do not compress
+  `application/wasm` by default.
+- **Content-Security-Policy:** `script-src` needs `'wasm-unsafe-eval'`. The ScriptProcessorNode
+  fallback (see below) also needs `'unsafe-eval'`.
+
+## ScriptProcessorNode fallback
+
+The processor runs in an AudioWorklet on every browser that supports it, Android included.
+Where AudioWorklet is missing (old browsers, pages not served over HTTPS) it falls back to a
+ScriptProcessorNode, which runs on the main thread and adds about two buffers of delay.
+For very weak devices the fallback can also be forced:
+
+```js
+createWasmProcessor(ctx, { useScriptProcessor: true, scriptProcessorBufferSize: 2048 });
+```
+
+| buffer | added delay at 48 kHz |
+|---|---|
+| 1024 | ~43 ms |
+| 2048 | ~85 ms |
+| 4096 (default) | ~170 ms |
 
 ## Changes in 0.2.0
 
@@ -70,6 +88,11 @@ about 3.7 MB, which barely compresses, so long-lived caching is what helps).
 - `setParameter(name, value)`, `setEnabled()` and `destroy()` on the returned node.
   Parameters are no longer set by posting `{ symbol }` messages to `node.port`.
 - Fixed the fallback for browsers without wasm SIMD.
+- Android uses the AudioWorklet too, instead of always using a ScriptProcessorNode
+  (about 170 ms less delay). `useScriptProcessor` and `scriptProcessorBufferSize` force and
+  tune the fallback.
+- The wasm is downloaded and compiled once. Chrome used to download it twice and compile it
+  twice, because it cannot hand a compiled module to an AudioWorklet.
 
 ## License
 

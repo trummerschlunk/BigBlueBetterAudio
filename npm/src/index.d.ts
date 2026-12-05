@@ -28,8 +28,16 @@ export interface WasmProcessorProperties extends LoadOptions {
     intensity?: number;
     /** initial parameter values, keyed by symbol */
     parameters?: Record<string, number>;
-    /** use a ScriptProcessorNode instead of an AudioWorkletNode (default: on Android only) */
+    /**
+     * use a ScriptProcessorNode instead of an AudioWorkletNode (default false;
+     * it is used automatically where AudioWorklet is unavailable)
+     */
     useScriptProcessor?: boolean;
+    /**
+     * ScriptProcessorNode buffer size in frames, a power of two from 256 to
+     * 16384 (default 4096). Adds roughly twice this much delay.
+     */
+    scriptProcessorBufferSize?: number;
 }
 
 export interface WasmProcessorNode extends AudioNode {

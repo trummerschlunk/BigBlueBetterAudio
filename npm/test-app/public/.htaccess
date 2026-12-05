@@ -1,0 +1,19 @@
+# Apache settings for the la-call test app. Ignored by other web servers.
+
+# correct type for wasm files (some servers send them as text/plain)
+AddType application/wasm .wasm
+
+# the wasm compresses from 3.7 MB to about 2.8 MB
+<IfModule mod_deflate.c>
+    AddOutputFilterByType DEFLATE application/wasm text/javascript application/javascript text/html
+</IfModule>
+
+# files in assets/ have a content hash in their name, so they can be cached forever
+<IfModule mod_headers.c>
+    <FilesMatch "-[0-9A-Za-z_-]{8}\.(js|wasm)$">
+        Header set Cache-Control "public, max-age=31536000, immutable"
+    </FilesMatch>
+    <FilesMatch "index\.html$">
+        Header set Cache-Control "no-cache"
+    </FilesMatch>
+</IfModule>

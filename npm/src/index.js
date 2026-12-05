@@ -70,17 +70,21 @@ const fetchOk = (url) => fetch(url).then(resp => {
 
 const fetchBytes = (url) => fetchOk(url).then(resp => resp.arrayBuffer());
 
-// Compile while the file downloads. compileStreaming needs the server to send
-// Content-Type: application/wasm; compile from the bytes when it does not.
-const compileWasm = (url) => {
-    if (typeof WebAssembly.compileStreaming !== 'function')
-        return fetchBytes(url).then(bytes => WebAssembly.compile(bytes));
-
-    return WebAssembly.compileStreaming(fetchOk(url)).catch(err => {
-        console.warn('la-call: compileStreaming failed for ' + url + ' (served as application/wasm?), compiling from bytes', err);
-        return fetchBytes(url).then(bytes => WebAssembly.compile(bytes));
-    });
+// The wasm is downloaded once and kept as bytes. The worklet gets a copy and
+// compiles it itself, off the main thread: Chrome cannot receive a compiled
+// WebAssembly.Module in an AudioWorklet, so compiling it here first would be
+// wasted work there. Only the ScriptProcessor fallback, which runs on the main
+// thread, needs a module compiled here.
+const compiledModule = (files) => {
+    if (! files.wasmModule) {
+        files.wasmModule = WebAssembly.compile(files.wasmBytes);
+        files.wasmModule.catch(() => { files.wasmModule = null; });
+    }
+    return files.wasmModule;
 };
+
+// a transferable copy, so the kept bytes stay usable for the next node
+const wasmBytesCopy = (files) => files.wasmBytes.slice(0);
 
 const resolveAssetUrls = (variant, assetBaseUrl) => {
     if (! assetBaseUrl)
@@ -99,7 +103,7 @@ const resolveAssetUrls = (variant, assetBaseUrl) => {
 let loaded = null;
 
 /**
- * Download and compile the processor. Optional: createWasmProcessor calls this
+ * Download the processor. Optional: createWasmProcessor calls this
  * itself, but calling it early (e.g. when the call page opens) hides the
  * download time. Safe to call more than once.
  */
@@ -118,7 +122,7 @@ const loadWasmProcessorFiles = (options = {}) => {
     if (loaded && loaded.key === key)
         return loaded.promise;
 
-    const promise = compileWasm(urls.wasm.href).then(wasmModule => ({ variant, urls, wasmModule }));
+    const promise = fetchBytes(urls.wasm.href).then(wasmBytes => ({ variant, urls, wasmBytes, wasmModule: null }));
     loaded = { key, promise };
 
     // try again on the next call after a failure
@@ -169,40 +173,57 @@ const createWorkletNode = (audioContext, files) => {
             case 'error':
                 reject(new Error('la-call: ' + event.data.error));
                 break;
-            case 'need-bytes':
-                // this browser cannot pass a compiled module to the worklet
-                fetchBytes(files.urls.wasm.href).then(bytes => {
-                    node.port.postMessage({ type: 'init', wasm: bytes }, [bytes]);
-                }).catch(reject);
+            case 'need-bytes': {
+                // the worklet could not read the message; send the bytes again
+                const retry = wasmBytesCopy(files);
+                node.port.postMessage({ type: 'init', wasm: retry }, [retry]);
                 break;
+            }
             }
         };
 
-        // the compiled module is shared with the worklet instead of copied,
-        // and only instantiated once per context
-        node.port.postMessage({ type: 'init', wasm: files.wasmModule });
+        // the worklet compiles and instantiates the bytes once per context
+        const bytes = wasmBytesCopy(files);
+        node.port.postMessage({ type: 'init', wasm: bytes }, [bytes]);
     }));
 };
 
 // --------------------------------------------------------------------------------------------------------------------
-// script processor fallback, for devices where a worklet cannot keep up with 128-frame blocks
+// script processor fallback, for browsers without AudioWorklet, or devices where
+// a worklet cannot keep up with 128-frame blocks
+//
+// A ScriptProcessorNode runs on the main thread and typically adds about two
+// buffers of delay: 4096 frames at 48 kHz is ~170 ms. Smaller buffers lower the
+// delay, but leave less headroom before the main thread causes dropouts.
 //
 // This path evaluates the emscripten glue with `new Function`, so it needs
 // 'unsafe-eval' in a Content-Security-Policy. The worklet path does not.
 
-const createScriptProcessorNode = (audioContext, files) => {
-    return fetchOk(files.urls.glue.href).then(resp => resp.text()).then(glue => new Promise((resolve, reject) => {
+const defaultScriptProcessorBufferSize = 4096;
+
+const checkBufferSize = (size) => {
+    if (size === undefined)
+        return defaultScriptProcessorBufferSize;
+    if (! [256, 512, 1024, 2048, 4096, 8192, 16384].includes(size))
+        throw new Error('la-call: scriptProcessorBufferSize must be a power of two from 256 to 16384, got ' + size);
+    return size;
+};
+
+const createScriptProcessorNode = (audioContext, files, bufferSize) => {
+    return Promise.all([
+        fetchOk(files.urls.glue.href).then(resp => resp.text()),
+        compiledModule(files),
+    ]).then(([glue, wasmModule]) => new Promise((resolve, reject) => {
         const createModule = new Function(glue + '\nreturn mapi_bbba;')();
 
-        const bufferSize = 4096;
         const node = audioContext.createScriptProcessor(bufferSize, 1, 1);
         node.channelCount = 1;
         node.channelCountMode = 'explicit';
 
         createModule({
             instantiateWasm: (imports, successCallback) => {
-                WebAssembly.instantiate(files.wasmModule, imports).then(instance => {
-                    successCallback(instance, files.wasmModule);
+                WebAssembly.instantiate(wasmModule, imports).then(instance => {
+                    successCallback(instance, wasmModule);
                 }).catch(reject);
                 return {};
             },
@@ -301,12 +322,23 @@ const attachApi = (node) => {
  * it and its output to wherever the processed audio should go.
  */
 const createWasmProcessor = (audioContext, options = {}) => {
-    return loadWasmProcessorFiles(options).then(files => {
-        const useScriptProcessor = options.useScriptProcessor !== undefined
-                                 ? !! options.useScriptProcessor
-                                 : (typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent));
+    let bufferSize;
+    try {
+        bufferSize = checkBufferSize(options.scriptProcessorBufferSize);
+    } catch (err) {
+        return Promise.reject(err);
+    }
 
-        return useScriptProcessor ? createScriptProcessorNode(audioContext, files)
+    return loadWasmProcessorFiles(options).then(files => {
+        // AudioWorklet everywhere it exists, Android included; it runs off the
+        // main thread and adds only one 128-frame block of delay
+        const workletSupported = typeof AudioWorkletNode !== 'undefined' && !! audioContext.audioWorklet;
+        const useScriptProcessor = !! options.useScriptProcessor || ! workletSupported;
+
+        if (useScriptProcessor && ! options.useScriptProcessor)
+            console.warn('la-call: AudioWorklet unavailable (insecure context or old browser), using ScriptProcessorNode');
+
+        return useScriptProcessor ? createScriptProcessorNode(audioContext, files, bufferSize)
                                   : createWorkletNode(audioContext, files);
     }).then(node => {
         attachApi(node);

@@ -36,10 +36,19 @@
         <label>Microphone <select id="device"><option value="">default</option></select></label>
     </div>
     <div class="row muted">
-        Browser processing (off for a fair test):
+        Browser processing:
         <label><input type="checkbox" id="ec"> echo cancellation</label>
-        <label><input type="checkbox" id="ns"> noise suppression</label>
-        <label><input type="checkbox" id="agc"> auto gain</label>
+        <label><input type="checkbox" id="ns" checked> noise suppression</label>
+        <label><input type="checkbox" id="agc" checked> auto gain</label>
+    </div>
+    <div class="row">
+        <label>Processing path <select id="path">
+            <option value="">AudioWorklet (default)</option>
+            <option value="4096">ScriptProcessor 4096 (~170 ms)</option>
+            <option value="2048">ScriptProcessor 2048 (~85 ms)</option>
+            <option value="1024">ScriptProcessor 1024 (~43 ms)</option>
+            <option value="512">ScriptProcessor 512 (~21 ms)</option>
+        </select></label>
     </div>
     <div class="row">
         <button id="start">Start</button>
@@ -63,7 +72,18 @@
 </fieldset>
 
 <fieldset>
-    <legend>3. Parameters</legend>
+    <legend>3. Device check</legend>
+    <div class="row">
+        <button id="bench">Measure DSP load</button>
+        <span id="bench-result" class="muted"></span>
+    </div>
+    <div class="muted">Processes 10 s of audio as fast as possible and reports how much of one CPU core
+        the processor needs in real time. Run it with nothing else playing.</div>
+    <div class="muted" id="device-info"></div>
+</fieldset>
+
+<fieldset>
+    <legend>4. Parameters</legend>
     <div id="params" class="muted">available after start</div>
     <div class="row"><button id="reset" disabled>Reset to defaults</button></div>
 </fieldset>
