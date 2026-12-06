@@ -61,6 +61,7 @@ $('start').onclick = async () => {
         node = await createWasmProcessor(ctx, bufferSize
             ? { useScriptProcessor: true, scriptProcessorBufferSize: bufferSize }
             : {});
+        window.processor = node; // for poking at it from the devtools console
         const added = node instanceof AudioWorkletNode ? 128 : 2 * bufferSize;
         log(`processor created in ${Math.round(performance.now() - t1)} ms: ${node.constructor.name}` +
             `, adds ~${(added / ctx.sampleRate * 1000).toFixed(1)} ms of buffering on top of the DSP`);
@@ -101,6 +102,7 @@ const stop = () => {
     if (stream) stream.getTracks().forEach(t => t.stop());
     if (ctx) ctx.close().catch(() => {});
     ctx = stream = source = node = inAn = outAn = monitor = dest = null;
+    window.processor = null;
     listening = false;
     setRunning(false);
 };
