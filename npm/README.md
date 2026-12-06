@@ -83,10 +83,30 @@ createWasmProcessor(ctx, { useScriptProcessor: true, scriptProcessorBufferSize: 
 
 ## Changes in 0.2.0
 
-- Wasm and worklet are separate files instead of being inlined in a 24 MB JavaScript file.
-- New DSP with lower latency and internal sample-rate conversion.
+### Breaking
+
+- **Bundling:** the wasm and the worklet are separate files now, not inlined in one 24 MB
+  JavaScript file. See [Bundling and hosting](#bundling-and-hosting): Vite needs the
+  `optimizeDeps` exclusion, bundlers that don't handle `new URL('./file', import.meta.url)`,
+  CDN `<script type="module">` use and SSR setups need `assetBaseUrl`, and `.wasm` must be
+  served as `application/wasm`.
+- **Deep imports:** the `exports` map only allows `@libreaudio/la-call` and
+  `@libreaudio/la-call/package.json`. Imports such as `@libreaudio/la-call/dist/index.js` fail.
+- **Parameters:** use `node.setParameter(name, value)`. Posting
+  `{ type: 'param', symbol, value }` to `node.port` is deprecated. It still works and logs a
+  warning, but it will be removed. The port protocol now addresses parameters by `index`.
+  Messages that don't name a known, settable parameter are dropped with a console error, and
+  values are clamped to the parameter's range.
+
+### Other changes
+
+- Output is always mono; destinations upmix it.
+- New DSP with lower latency and internal sample-rate conversion. It can sound different
+  at the same intensity.
 - `setParameter(name, value)`, `setEnabled()` and `destroy()` on the returned node.
-  Parameters are no longer set by posting `{ symbol }` messages to `node.port`.
+- Content-Security-Policy: the worklet loads from a URL next to the package instead of a
+  `blob:` URL, so pages that allowed `blob:` only for la-call can drop it.
+  `'wasm-unsafe-eval'` is still needed.
 - Fixed the fallback for browsers without wasm SIMD.
 - Android uses the AudioWorklet too, instead of always using a ScriptProcessorNode
   (about 170 ms less delay). `useScriptProcessor` and `scriptProcessorBufferSize` force and

@@ -39,6 +39,67 @@ const loadSharedModule = (wasm) => {
     return sharedModule;
 };
 
+// Turn a 'param' port message into a checked { index, value }, or null to drop it.
+//
+// mapi_set_parameter takes an index, and wasm converts a missing or non-numeric
+// index to 0, which is pre_gain (input gain in dB). la-call 0.1 took
+// { symbol: 'intensity', value } messages; posted unchanged to 0.2 they would
+// have sent an intensity of up to 100 into the gain stage as +100 dB. So:
+// - an old-style symbol is mapped to its index, with a one-time warning
+// - anything that does not name a known, settable parameter is dropped
+// - values are clamped to the parameter's range
+// params is keyed by symbol ({ index, min, max, output }); without it only
+// the index type is checked.
+let warnedSymbolMessage = false;
+
+const resolveParamMessage = (data, params) => {
+    const value = Number(data.value);
+    if (! Number.isFinite(value)) {
+        console.error('la-call: ignoring param message with invalid value', data);
+        return null;
+    }
+
+    let param = null;
+
+    if (data.index === undefined && typeof data.symbol === 'string') {
+        param = params ? params[data.symbol] : null;
+        if (! param) {
+            console.error('la-call: ignoring param message for unknown symbol', data);
+            return null;
+        }
+        if (! warnedSymbolMessage) {
+            warnedSymbolMessage = true;
+            console.warn('la-call: param messages with a symbol are deprecated, use node.setParameter(name, value)');
+        }
+    } else if (Number.isInteger(data.index) && data.index >= 0) {
+        if (params) {
+            for (const symbol in params) {
+                if (params[symbol].index === data.index) {
+                    param = params[symbol];
+                    break;
+                }
+            }
+            if (! param) {
+                console.error('la-call: ignoring param message for unknown index', data);
+                return null;
+            }
+        }
+    } else {
+        console.error('la-call: ignoring param message without a valid index', data);
+        return null;
+    }
+
+    if (! param)
+        return { index: data.index, value };
+
+    if (param.output) {
+        console.error('la-call: ignoring param message for read-only parameter', data);
+        return null;
+    }
+
+    return { index: param.index, value: Math.min(param.max, Math.max(param.min, value)) };
+};
+
 // class that holds a mono audio plugin instance
 // see https://github.com/DISTRHO/MAPI for the API used here
 class MapiProcessorInstance {
@@ -129,6 +190,9 @@ class MapiWorkletProcessor extends AudioWorkletProcessor {
         // MAPI processor instance
         this.bbba = null;
 
+        // parameter table, see init
+        this.params = null;
+
         // bi-directional port communication
         this.port.onmessage = event => {
             switch (event.data.type)
@@ -156,6 +220,11 @@ class MapiWorkletProcessor extends AudioWorkletProcessor {
     }
 
     init(data) {
+        // parameter table keyed by symbol, sent by the npm loader; the web
+        // demo does not send one and only gets the index checks
+        if (data.params)
+            this.params = data.params;
+
         loadSharedModule(data.wasm).then(module => {
             // destroyed while loading
             if (this.disconnected)
@@ -182,7 +251,9 @@ class MapiWorkletProcessor extends AudioWorkletProcessor {
             return;
         }
 
-        this.bbba.param(data.index, data.value);
+        const resolved = resolveParamMessage(data, this.params);
+        if (resolved)
+            this.bbba.param(resolved.index, resolved.value);
     }
 
     destroy() {

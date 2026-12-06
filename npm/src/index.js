@@ -176,15 +176,16 @@ const createWorkletNode = (audioContext, files) => {
             case 'need-bytes': {
                 // the worklet could not read the message; send the bytes again
                 const retry = wasmBytesCopy(files);
-                node.port.postMessage({ type: 'init', wasm: retry }, [retry]);
+                node.port.postMessage({ type: 'init', wasm: retry, params: parameters }, [retry]);
                 break;
             }
             }
         };
 
-        // the worklet compiles and instantiates the bytes once per context
+        // the worklet compiles and instantiates the bytes once per context;
+        // the parameter table lets it check and map raw 'param' messages
         const bytes = wasmBytesCopy(files);
-        node.port.postMessage({ type: 'init', wasm: bytes }, [bytes]);
+        node.port.postMessage({ type: 'init', wasm: bytes, params: parameters }, [bytes]);
     }));
 };
 
@@ -207,6 +208,31 @@ const checkBufferSize = (size) => {
     if (! [256, 512, 1024, 2048, 4096, 8192, 16384].includes(size))
         throw new Error('la-call: scriptProcessorBufferSize must be a power of two from 256 to 16384, got ' + size);
     return size;
+};
+
+// Same checks as resolveParamMessage in web/mapi-proc.js, for messages posted
+// to the fallback's port directly: map la-call 0.1 { symbol } messages to their
+// index, drop anything that is not a known settable parameter (wasm would turn
+// a missing index into 0, pre_gain), and clamp the value.
+let warnedSymbolMessage = false;
+
+const resolveParamMessage = (data) => {
+    const value = Number(data.value);
+    let param;
+    if (data.index === undefined && typeof data.symbol === 'string') {
+        param = parameters[data.symbol];
+        if (param && ! warnedSymbolMessage) {
+            warnedSymbolMessage = true;
+            console.warn('la-call: param messages with a symbol are deprecated, use node.setParameter(name, value)');
+        }
+    } else if (Number.isInteger(data.index)) {
+        param = Object.values(parameters).find(p => p.index === data.index);
+    }
+    if (! param || param.output || ! Number.isFinite(value)) {
+        console.error('la-call: ignoring invalid param message', data);
+        return null;
+    }
+    return { index: param.index, value: Math.min(param.max, Math.max(param.min, value)) };
 };
 
 const createScriptProcessorNode = (audioContext, files, bufferSize) => {
@@ -261,10 +287,12 @@ const createScriptProcessorNode = (audioContext, files, bufferSize) => {
                         case 'enable':
                             enabled = !! data.enable;
                             break;
-                        case 'param':
-                            if (handle)
-                                module._mapi_set_parameter(handle, data.index, data.value);
+                        case 'param': {
+                            const resolved = resolveParamMessage(data);
+                            if (handle && resolved)
+                                module._mapi_set_parameter(handle, resolved.index, resolved.value);
                             break;
+                        }
                         case 'destroy':
                             if (! handle)
                                 break;
