@@ -7,6 +7,14 @@ as WebAssembly inside an AudioWorklet.
 
 ## Usage
 
+la-call is meant to work on top of browser audio constraints. These are the recommended settings for realtime communication:
+
+```js
+  autoGainControl: true, // mandatory, la-call does no leveling
+  noiseSuppression: true, // optional, la-call sounds great on top
+  echoCancellation: true, // for realtime communication where feedbacks might occur
+```
+
 ```js
 import { createWasmProcessor } from '@libreaudio/la-call';
 
@@ -20,7 +28,7 @@ const destination = ctx.createMediaStreamDestination();
 source.connect(processor).connect(destination);
 // send destination.stream instead of the raw mic stream
 
-processor.setParameter('intensity', 60);   // voice isolation 0-100 %
+processor.setParameter('intensity', 90);   // voice isolation 0-100 %
 processor.setEnabled(false);               // pass-through, node stays in the graph
 processor.destroy();                       // disconnect and free
 ```
